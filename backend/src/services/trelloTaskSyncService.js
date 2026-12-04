@@ -56,8 +56,8 @@ function resolveLists(lists) {
   return resolved;
 }
 
-function requireBoardCard(card, boardId) {
-  if (!card || card.idBoard !== boardId) {
+function requireBoardCard(card, canonicalBoardId) {
+  if (!card || card.idBoard !== canonicalBoardId) {
     throw new TrelloSyncError('The task card does not belong to the configured Trello board');
   }
   if (card.closed) {
@@ -83,19 +83,24 @@ export function createTrelloTaskSyncService({ client, boardId = client?.boardId 
 
   async function loadTask(code) {
     const canonicalCode = validateCode(code);
+    const board = await client.getBoard();
+    if (!board || typeof board.id !== 'string' || board.id.length === 0) {
+      throw new TrelloSyncError('Could not resolve the canonical ID of the configured Trello board');
+    }
+    const canonicalBoardId = board.id;
     const lists = resolveLists(await client.getBoardLists());
     const boardCard = findUniqueCard(await client.getBoardCards(), canonicalCode);
-    requireBoardCard(boardCard, boardId);
+    requireBoardCard(boardCard, canonicalBoardId);
 
     // Refresh the card immediately before using its state so stale board snapshots fail closed.
     const card = await client.getCard(boardCard.id);
     if (card?.id !== boardCard.id) throw new TrelloSyncError('Trello returned a different card than requested');
-    requireBoardCard(card, boardId);
+    requireBoardCard(card, canonicalBoardId);
     if (!hasExactCodeInTitle(card.name, canonicalCode)) {
       throw new TrelloSyncError(`The title for ${canonicalCode} changed during synchronization`);
     }
 
-    return { code: canonicalCode, card, lists };
+    return { code: canonicalCode, card, lists, canonicalBoardId };
   }
 
   return {
@@ -116,7 +121,7 @@ export function createTrelloTaskSyncService({ client, boardId = client?.boardId 
         throw new TrelloSyncError('The finish transition requires the --tests-passed confirmation');
       }
 
-      const { code: canonicalCode, card, lists } = await loadTask(code);
+      const { code: canonicalCode, card, lists, canonicalBoardId } = await loadTask(code);
       const currentStatus = statusForList(lists, card.idList);
       const targetList = lists.get(normalizeListName(transition.to));
       if (!targetList) throw new TrelloSyncError(`Required Trello list "${transition.to}" is missing`);
@@ -131,7 +136,7 @@ export function createTrelloTaskSyncService({ client, boardId = client?.boardId 
 
       await client.moveCard(card.id, targetList.id);
       const verifiedCard = await client.getCard(card.id);
-      requireBoardCard(verifiedCard, boardId);
+      requireBoardCard(verifiedCard, canonicalBoardId);
       if (verifiedCard.idList !== targetList.id) {
         throw new TrelloSyncError(`Trello did not confirm the move of ${canonicalCode} to ${transition.to}`);
       }

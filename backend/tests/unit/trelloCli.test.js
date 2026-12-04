@@ -44,8 +44,9 @@ describe('Trello CLI command parser', () => {
 
   it('permite consultar la tarjeta y redacta valores sensibles en su descripción', async () => {
     const boardId = 'bWAOy51D';
+    const canonicalBoardId = '6b11f9ae0ffbf7354991b97e';
     const card = {
-      id: 'card-1', idBoard: boardId, idList: 'backlog',
+      id: 'card-1', idBoard: canonicalBoardId, idList: 'backlog',
       name: 'HU-01 — Consultar talleres',
       desc: 'Criterios de aceptación.\nTRELLO_TOKEN=token-secret\nmongodb+srv://user:secret@host/db',
       closed: false
@@ -61,7 +62,8 @@ describe('Trello CLI command parser', () => {
     const output = [];
     const fetchImpl = async (url) => {
       const pathname = new URL(url).pathname;
-      const data = pathname.endsWith('/lists') ? lists
+      const data = pathname === `/1/boards/${boardId}` ? { id: canonicalBoardId, name: 'Board' }
+        : pathname.endsWith('/lists') ? lists
         : pathname.endsWith('/cards') ? [card]
           : card;
       return { ok: true, status: 200, json: async () => data };

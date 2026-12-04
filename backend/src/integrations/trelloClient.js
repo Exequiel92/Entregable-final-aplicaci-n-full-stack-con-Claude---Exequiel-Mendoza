@@ -45,6 +45,9 @@ export function createTrelloClient({ apiKey, token, boardId, fetchImpl = globalT
 
   return {
     boardId,
+    getBoard() {
+      return request(`/boards/${encodeURIComponent(boardId)}?fields=id,name`);
+    },
     getBoardLists() {
       return request(`/boards/${encodeURIComponent(boardId)}/lists?filter=all&fields=id,name,closed`);
     },

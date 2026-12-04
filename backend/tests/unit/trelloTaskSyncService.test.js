@@ -12,7 +12,7 @@ const lists = [
   { id: 'blocked', name: 'Bloqueadas', closed: false }
 ];
 
-function setup({ code = 'TASK-01', listId = 'backlog', cardName, cardBoardId = boardId, responseListId } = {}) {
+function setup({ code = 'TASK-01', listId = 'backlog', cardName, cardBoardId = boardId, canonicalBoardId = boardId, responseListId } = {}) {
   const card = {
     id: 'card-1',
     idBoard: cardBoardId,
@@ -23,6 +23,7 @@ function setup({ code = 'TASK-01', listId = 'backlog', cardName, cardBoardId = b
   };
   const calls = { moves: [], cardReads: 0 };
   const client = {
+    getBoard: async () => ({ id: canonicalBoardId }),
     getBoardLists: async () => lists,
     getBoardCards: async () => [card],
     getCard: async () => { calls.cardReads += 1; return { ...card }; },
@@ -38,6 +39,19 @@ function setup({ code = 'TASK-01', listId = 'backlog', cardName, cardBoardId = b
     service: createTrelloTaskSyncService({ client, boardId })
   };
 }
+
+it('resuelve el ID canónico cuando la configuración usa el shortLink del tablero', async () => {
+  const { service, calls } = setup({
+    cardBoardId: '6b11f9ae0ffbf7354991b97e',
+    canonicalBoardId: '6b11f9ae0ffbf7354991b97e'
+  });
+
+  const result = await service.getTaskDetails('TASK-01');
+
+  assert.equal(result.code, 'TASK-01');
+  assert.equal(result.status, 'Backlog');
+  assert.deepEqual(calls.moves, []);
+});
 
 describe('Trello task sync service', () => {
   it('devuelve el detalle de la tarjeta por código exacto para que Codex consulte Trello', async () => {
@@ -108,7 +122,10 @@ describe('Trello task sync service', () => {
   });
 
   it('verifica que la tarjeta pertenezca al tablero antes de moverla', async () => {
-    const { service, calls } = setup({ cardBoardId: 'another-board' });
+    const { service, calls } = setup({
+      cardBoardId: 'another-board',
+      canonicalBoardId: '6b11f9ae0ffbf7354991b97e'
+    });
 
     await assert.rejects(service.syncTask({ action: 'start', code: 'TASK-01' }), /configured board|board/i);
     assert.deepEqual(calls.moves, []);

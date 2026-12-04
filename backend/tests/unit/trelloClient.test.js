@@ -54,6 +54,22 @@ describe('Trello REST client', () => {
     }
   });
 
+  it('consulta la identidad canónica del tablero a partir del shortLink configurado', async () => {
+    let requestedUrl;
+    const client = createTrelloClient({
+      ...credentials,
+      fetchImpl: async (url) => {
+        requestedUrl = String(url);
+        return { ok: true, status: 200, json: async () => ({ id: 'canonical-board-id', name: 'Board' }) };
+      }
+    });
+
+    const result = await client.getBoard();
+
+    assert.match(requestedUrl, /\/boards\/bWAOy51D\?fields=id,name/);
+    assert.equal(result.id, 'canonical-board-id');
+  });
+
   it('no filtra ni expone el cuerpo de error de Trello', async () => {
     const client = createTrelloClient({
       ...credentials,
