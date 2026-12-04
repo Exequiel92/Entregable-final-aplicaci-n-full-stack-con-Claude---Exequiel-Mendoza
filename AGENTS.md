@@ -195,6 +195,12 @@ No exponer información sensible ni detalles internos del servidor.
 
 Codex debe trabajar de manera incremental, respetando las historias de usuario y las tareas técnicas de Trello.
 
+Trello es la única fuente de verdad para los títulos, descripciones, criterios de aceptación e identificadores de las historias y tareas. No duplicar las 48 tarjetas en archivos Markdown. Consultar la tarjeta actual mediante `npm run trello -- show <HU-XX|TASK-XX>` antes de planificar la tarea.
+
+Una vez aprobado el plan y antes de comenzar la implementación, mover la tarjeta mediante `npm run trello -- start <HU-XX|TASK-XX>`. Cuando la implementación termina y sus tests correspondientes pasan, usar `npm run trello -- finish <HU-XX|TASK-XX> --tests-passed` para solicitar revisión. Si hay un impedimento real, usar `npm run trello -- block <HU-XX|TASK-XX>`; esta acción solo admite como origen Backlog, En desarrollo o En revisión.
+
+Codex no debe mover tarjetas a En testing ni a Completadas; esas transiciones pertenecen al desarrollador. Si el CLI informa un error de sincronización, detener el cambio de estado, informar el error y no afirmar que la tarjeta se movió. Nunca leer ni imprimir el contenido de `backend/.env`, registrar credenciales, ni exponer valores de `TRELLO_API_KEY` o `TRELLO_TOKEN`.
+
 Para cada tarea debe seguir este procedimiento:
 
 1. Analizar los requisitos y criterios de aceptación.

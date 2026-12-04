@@ -30,3 +30,6 @@ build/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Temporary local Trello synchronization lock
+/backend/.trello-sync.lock
