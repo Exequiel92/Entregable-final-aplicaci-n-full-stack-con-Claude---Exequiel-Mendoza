@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 
 const tallerId = '65a000000000000000000001';
+const otroTallerId = '65a000000000000000000002';
 let mongoServer;
 let app;
 let Taller;
@@ -25,9 +26,9 @@ after(async () => {
   await mongoServer?.stop();
 });
 
-async function crearTaller({ cupo = 3, inscriptos = [] } = {}) {
+async function crearTaller({ id = tallerId, cupo = 3, inscriptos = [] } = {}) {
   return Taller.create({
-    _id: tallerId,
+    _id: id,
     nombre: 'Cerámica',
     descripcion: 'Taller de cerámica.',
     cupo,
@@ -73,6 +74,81 @@ describe('POST /api/talleres/:id/inscripciones', () => {
     const [inscripto] = (await Taller.findById(tallerId).lean()).inscriptos;
     assert.equal(inscripto.nombre, 'Ana María');
     assert.equal(inscripto.email, 'ana.maria@example.com');
+  });
+
+  it('rechaza emails duplicados ignorando mayúsculas con un error uniforme 409', async () => {
+    await crearTaller();
+    const primera = await request(app).post(rutaInscripcion()).send({ nombre: 'Ana', email: 'persona@gmail.com' });
+    assert.equal(primera.status, 201);
+
+    for (const email of ['Persona@gmail.com', 'PERSONA@gmail.com']) {
+      const response = await request(app).post(rutaInscripcion()).send({ nombre: 'Otra persona', email });
+      assert.equal(response.status, 409);
+      assert.deepEqual(response.body, {
+        success: false,
+        error: {
+          code: 'DUPLICATE_INSCRIPTION',
+          message: 'Este correo electrónico ya está inscripto en el taller'
+        }
+      });
+    }
+
+    const { inscriptos } = await Taller.findById(tallerId).lean();
+    assert.equal(inscriptos.length, 1);
+    assert.equal(inscriptos[0].email, 'persona@gmail.com');
+  });
+
+  it('detecta emails heredados con espacios periféricos', async () => {
+    await crearTaller({ inscriptos: [{ nombre: 'Ana', email: 'persona@gmail.com' }] });
+    await Taller.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(tallerId) },
+      { $set: { 'inscriptos.0.email': '  Persona@Gmail.com  ' } }
+    );
+
+    const response = await request(app).post(rutaInscripcion()).send({ nombre: 'Otra persona', email: 'persona@gmail.com' });
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'DUPLICATE_INSCRIPTION');
+    assert.equal((await Taller.findById(tallerId).lean()).inscriptos.length, 1);
+  });
+
+  it('permite el mismo email en talleres diferentes', async () => {
+    await crearTaller();
+    await crearTaller({ id: otroTallerId });
+
+    const respuestas = await Promise.all([
+      request(app).post(rutaInscripcion(tallerId)).send({ nombre: 'Ana', email: 'persona@gmail.com' }),
+      request(app).post(rutaInscripcion(otroTallerId)).send({ nombre: 'Ana', email: 'PERSONA@gmail.com' })
+    ]);
+
+    assert.deepEqual(respuestas.map(({ status }) => status), [201, 201]);
+    assert.equal((await Taller.findById(tallerId).lean()).inscriptos.length, 1);
+    assert.equal((await Taller.findById(otroTallerId).lean()).inscriptos.length, 1);
+  });
+
+  it('no registra emails duplicados ante solicitudes simultáneas con distinto casing', async () => {
+    await crearTaller();
+
+    const respuestas = await Promise.all([
+      request(app).post(rutaInscripcion()).send({ nombre: 'Ana', email: 'persona@gmail.com' }),
+      request(app).post(rutaInscripcion()).send({ nombre: 'Ana', email: 'PERSONA@gmail.com' })
+    ]);
+
+    assert.deepEqual(respuestas.map(({ status }) => status).sort(), [201, 409]);
+    assert.equal(respuestas.find(({ status }) => status === 409).body.error.code, 'DUPLICATE_INSCRIPTION');
+    assert.equal((await Taller.findById(tallerId).lean()).inscriptos.length, 1);
+  });
+
+  it('compara literalmente las direcciones con caracteres especiales', async () => {
+    await crearTaller({ inscriptos: [{ nombre: 'Ana', email: 'ana.maria+tag@example.com' }] });
+
+    const response = await request(app).post(rutaInscripcion()).send({
+      nombre: 'Otra persona',
+      email: 'anaXmaria+tag@example.com'
+    });
+
+    assert.equal(response.status, 201);
+    assert.equal((await Taller.findById(tallerId).lean()).inscriptos.length, 2);
   });
 
   it('permite ocupar el último lugar disponible', async () => {
