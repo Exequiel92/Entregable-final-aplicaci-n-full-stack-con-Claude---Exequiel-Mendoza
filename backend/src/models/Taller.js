@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const inscriptoSchema = new mongoose.Schema(
   {
     nombre: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true }
+    email: { type: String, required: true, trim: true, lowercase: true }
   },
   { _id: false }
 );

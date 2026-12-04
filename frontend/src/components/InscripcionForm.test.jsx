@@ -1,0 +1,83 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { InscripcionForm } from './InscripcionForm.jsx';
+import { inscribirEnTaller } from '../services/inscripcionService.js';
+
+vi.mock('../services/inscripcionService.js', () => ({
+  inscribirEnTaller: vi.fn()
+}));
+
+const propiedades = { tallerId: '65a000000000000000000001', tallerNombre: 'Cerámica' };
+
+beforeEach(() => {
+  inscribirEnTaller.mockResolvedValue({
+    success: true,
+    data: { tallerId: propiedades.tallerId, lugaresDisponibles: 2 },
+    message: 'Inscripción realizada correctamente'
+  });
+});
+
+afterEach(() => cleanup());
+
+describe('InscripcionForm', () => {
+  it('muestra el taller seleccionado y los campos accesibles del formulario', () => {
+    render(<InscripcionForm {...propiedades} />);
+
+    expect(screen.getByText('Cerámica')).toBeTruthy();
+    expect(screen.getByLabelText('Nombre completo')).toBeTruthy();
+    expect(screen.getByLabelText('Correo electrónico')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Inscribirme' })).toBeTruthy();
+  });
+
+  it('no envía el formulario con datos vacíos o email inválido', async () => {
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'email-invalido' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(inscribirEnTaller).not.toHaveBeenCalled();
+  });
+
+  it('envía los datos normalizados y muestra confirmación', async () => {
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: '  Ana   María  ' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+      target: { value: '  Ana.Maria@Example.COM  ' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+
+    await waitFor(() => {
+      expect(inscribirEnTaller).toHaveBeenCalledWith(propiedades.tallerId, {
+        nombre: 'Ana María',
+        email: 'ana.maria@example.com'
+      });
+    });
+    expect((await screen.findByRole('status')).textContent).toContain('Inscripción realizada correctamente');
+  });
+
+  it('muestra el estado de carga y deshabilita el envío mientras espera', async () => {
+    let resolver;
+    inscribirEnTaller.mockReturnValue(new Promise((resolve) => { resolver = resolve; }));
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+
+    expect(await screen.findByText('Enviando inscripción...')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviando inscripción...' }).disabled).toBe(true);
+    resolver({ success: true, data: {}, message: 'Inscripción realizada correctamente' });
+    await screen.findByRole('status');
+  });
+
+  it('muestra claramente el error de cupo completo', async () => {
+    inscribirEnTaller.mockRejectedValue(new Error('El taller no tiene lugares disponibles'));
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('El taller no tiene lugares disponibles');
+  });
+});

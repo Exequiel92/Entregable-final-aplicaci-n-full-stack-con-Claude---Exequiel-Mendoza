@@ -27,7 +27,7 @@ after(async () => {
 describe('GET /api/talleres', () => {
   it('devuelve los talleres disponibles con los campos acordados y lugares calculados', async () => {
     const fechaInicio = new Date('2027-03-15T12:00:00.000Z');
-    await Taller.create({
+    const taller = await Taller.create({
       nombre: 'Cerámica inicial',
       descripcion: 'Técnicas básicas de cerámica.',
       cupo: 8,
@@ -44,6 +44,7 @@ describe('GET /api/talleres', () => {
     assert.deepEqual(response.body, {
       success: true,
       data: [{
+        _id: taller._id.toString(),
         nombre: 'Cerámica inicial',
         descripcion: 'Técnicas básicas de cerámica.',
         fechaInicio: fechaInicio.toISOString(),
@@ -55,7 +56,7 @@ describe('GET /api/talleres', () => {
   });
 
   it('excluye los talleres completos', async () => {
-    await Taller.create([
+    const talleres = await Taller.create([
       {
         nombre: 'Completo',
         descripcion: 'Sin lugares.',
@@ -76,6 +77,7 @@ describe('GET /api/talleres', () => {
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.data.map(({ nombre }) => nombre), ['Con lugar']);
+    assert.equal(response.body.data[0]._id, talleres[1]._id.toString());
     assert.equal(response.body.data[0].lugaresDisponibles, 1);
   });
 
