@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Taller from '../models/Taller.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -11,6 +12,7 @@ function emailNormalizadoRegex(email) {
 
 function normalizarPersonaInscripta(inscripto) {
   return {
+    _id: inscripto._id.toString(),
     nombre: typeof inscripto.nombre === 'string' ? inscripto.nombre.trim() : '',
     email: typeof inscripto.email === 'string' ? inscripto.email.trim().toLowerCase() : ''
   };
@@ -32,7 +34,10 @@ export async function obtenerTalleresDisponibles() {
           $size: { $ifNull: ['$inscriptos', []] }
         },
         lugaresDisponibles: {
-          $subtract: ['$cupo', { $size: { $ifNull: ['$inscriptos', []] } }]
+          $max: [
+            0,
+            { $subtract: ['$cupo', { $size: { $ifNull: ['$inscriptos', []] } }] }
+          ]
         }
       }
     },
@@ -48,6 +53,26 @@ export async function obtenerTalleresDisponibles() {
       }
     }
   ]);
+}
+
+export async function crearTaller(datos) {
+  const taller = await Taller.create({
+    nombre: datos.nombre,
+    descripcion: datos.descripcion,
+    cupo: datos.cupo,
+    fechaInicio: datos.fechaInicio,
+    inscriptos: []
+  });
+
+  return {
+    _id: taller._id.toString(),
+    nombre: taller.nombre,
+    descripcion: taller.descripcion,
+    cupo: taller.cupo,
+    fechaInicio: taller.fechaInicio,
+    cantidadInscriptos: 0,
+    lugaresDisponibles: taller.cupo
+  };
 }
 
 export async function registrarInscripcion(tallerId, persona) {
@@ -97,7 +122,7 @@ export async function registrarInscripcion(tallerId, persona) {
 
   return {
     tallerId: tallerActualizado._id.toString(),
-    lugaresDisponibles: tallerActualizado.cupo - tallerActualizado.inscriptos.length
+    lugaresDisponibles: Math.max(0, tallerActualizado.cupo - tallerActualizado.inscriptos.length)
   };
 }
 
@@ -109,15 +134,14 @@ export async function obtenerInscriptos(tallerId) {
 
   return {
     tallerId: taller._id.toString(),
-    lugaresDisponibles: taller.cupo - (taller.inscriptos || []).length,
+    lugaresDisponibles: Math.max(0, taller.cupo - (taller.inscriptos || []).length),
     inscriptos: (taller.inscriptos || []).map(normalizarPersonaInscripta)
   };
 }
 
-export async function actualizarInscripcion(tallerId, emailActual, persona) {
-  const emailAnterior = emailActual.trim().toLowerCase();
+export async function actualizarInscripcion(tallerId, inscripcionId, persona) {
+  const objectId = new mongoose.Types.ObjectId(inscripcionId);
   const emailNuevo = persona.email.trim().toLowerCase();
-  const regexAnterior = emailNormalizadoRegex(emailAnterior);
   const hayDuplicadoExpr = {
     $eq: [
       {
@@ -128,7 +152,7 @@ export async function actualizarInscripcion(tallerId, emailActual, persona) {
             cond: {
               $and: [
                 { $eq: [emailDeInscripto('persona'), emailNuevo] },
-                { $ne: [emailDeInscripto('persona'), emailAnterior] }
+                { $ne: ['$$persona._id', objectId] }
               ]
             }
           }
@@ -141,7 +165,7 @@ export async function actualizarInscripcion(tallerId, emailActual, persona) {
   const tallerActualizado = await Taller.findOneAndUpdate(
     {
       _id: tallerId,
-      inscriptos: { $elemMatch: { email: { $regex: regexAnterior, $options: 'i' } } },
+      inscriptos: { $elemMatch: { _id: objectId } },
       $expr: hayDuplicadoExpr
     },
     {
@@ -159,10 +183,10 @@ export async function actualizarInscripcion(tallerId, emailActual, persona) {
       throw new ApiError(404, 'WORKSHOP_NOT_FOUND', 'El taller no existe');
     }
 
-    const emailAnteriorExiste = taller.inscriptos.some(
-      ({ email }) => typeof email === 'string' && email.trim().toLowerCase() === emailAnterior
+    const inscripcionExiste = taller.inscriptos.some(
+      ({ _id }) => _id?.toString() === objectId.toString()
     );
-    if (!emailAnteriorExiste) {
+    if (!inscripcionExiste) {
       throw new ApiError(404, 'INSCRIPTION_NOT_FOUND', 'La persona no está inscripta en este taller');
     }
 
@@ -171,17 +195,16 @@ export async function actualizarInscripcion(tallerId, emailActual, persona) {
 
   return {
     tallerId: tallerActualizado._id.toString(),
-    lugaresDisponibles: tallerActualizado.cupo - tallerActualizado.inscriptos.length
+    lugaresDisponibles: Math.max(0, tallerActualizado.cupo - tallerActualizado.inscriptos.length)
   };
 }
 
-export async function eliminarInscripcion(tallerId, emailSolicitado) {
-  const email = emailSolicitado.trim().toLowerCase();
-  const regexEmail = emailNormalizadoRegex(email);
+export async function eliminarInscripcion(tallerId, inscripcionId) {
+  const objectId = new mongoose.Types.ObjectId(inscripcionId);
   const tallerActualizado = await Taller.findOneAndUpdate(
     {
       _id: tallerId,
-      inscriptos: { $elemMatch: { email: { $regex: regexEmail, $options: 'i' } } }
+      inscriptos: { $elemMatch: { _id: objectId } }
     },
     [{
       $set: {
@@ -197,7 +220,7 @@ export async function eliminarInscripcion(tallerId, emailSolicitado) {
                       {
                         $and: [
                           { $eq: ['$$value.eliminado', false] },
-                          { $eq: [emailDeInscripto('this'), email] }
+                          { $eq: ['$$this._id', objectId] }
                         ]
                       },
                       { personas: '$$value.personas', eliminado: true },
@@ -228,6 +251,6 @@ export async function eliminarInscripcion(tallerId, emailSolicitado) {
 
   return {
     tallerId: tallerActualizado._id.toString(),
-    lugaresDisponibles: tallerActualizado.cupo - tallerActualizado.inscriptos.length
+    lugaresDisponibles: Math.max(0, tallerActualizado.cupo - tallerActualizado.inscriptos.length)
   };
 }
