@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ApiRequestError,
   actualizarInscripcion,
+  crearTaller,
   eliminarInscripcion,
   inscribirEnTaller,
   listarTalleresDisponibles,
@@ -49,6 +51,52 @@ describe('inscribirEnTaller', () => {
   });
 });
 
+describe('crearTaller', () => {
+  it('envía los datos del taller como JSON mediante POST', async () => {
+    const taller = {
+      nombre: 'Dibujo',
+      descripcion: 'Técnicas iniciales.',
+      cupo: 5,
+      fechaInicio: '2027-06-01'
+    };
+    const respuesta = { success: true, data: { _id: 'taller-1' }, message: 'Taller creado correctamente' };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => respuesta });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(crearTaller(taller)).resolves.toEqual(respuesta);
+    expect(fetchMock).toHaveBeenCalledWith('/api/talleres', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(taller)
+    });
+  });
+
+  it('describe la ruta ausente en lugar de ocultar una respuesta HTML como JSON inválido', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      headers: { get: () => 'text/html; charset=utf-8' },
+      json: async () => { throw new SyntaxError('HTML no debe mostrarse'); }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await crearTaller({
+      nombre: 'Coro',
+      descripcion: 'Turno mañana',
+      cupo: 15,
+      fechaInicio: '2027-05-05'
+    }).catch((requestError) => requestError);
+
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({
+      status: 404,
+      contentType: 'text/html; charset=utf-8'
+    });
+    expect(error.message).toMatch(/backend.*ruta.*404/iu);
+    expect(error.message).not.toContain('HTML no debe mostrarse');
+  });
+});
+
 describe('listarTalleresDisponibles', () => {
   it('consulta el endpoint de talleres y devuelve su lista', async () => {
     const talleres = [{ _id: 'taller-1', nombre: 'Cerámica', lugaresDisponibles: 3 }];
@@ -85,7 +133,7 @@ describe('gestión de inscriptos', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/talleres/taller-1/inscripciones', undefined);
   });
 
-  it('envía PATCH con los datos editados y codifica el email actual', async () => {
+  it('envía PUT con los datos editados y utiliza el ID estable de inscripción', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ success: true, data: { lugaresDisponibles: 1 } })
@@ -93,24 +141,72 @@ describe('gestión de inscriptos', () => {
     vi.stubGlobal('fetch', fetchMock);
     const persona = { nombre: 'Ana Pérez', email: 'ana@example.com' };
 
-    await actualizarInscripcion('taller-1', 'ana+tag@example.com', persona);
-    expect(fetchMock).toHaveBeenCalledWith('/api/talleres/taller-1/inscripciones/ana%2Btag%40example.com', {
-      method: 'PATCH',
+    await actualizarInscripcion('taller-1', '65a000000000000000000010', persona);
+    expect(fetchMock).toHaveBeenCalledWith('/api/talleres/taller-1/inscripciones/65a000000000000000000010', {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(persona)
     });
   });
 
-  it('envía DELETE y propaga errores de la API', async () => {
+  it('envía DELETE por ID estable y propaga errores de la API', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
-      json: async () => ({ success: false, error: { message: 'La inscripción ya no existe' } })
+      status: 404,
+      headers: { get: () => 'application/json; charset=utf-8' },
+      json: async () => ({
+        success: false,
+        error: { code: 'INSCRIPTION_NOT_FOUND', message: 'La inscripción ya no existe' }
+      })
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(eliminarInscripcion('taller-1', 'ana@example.com')).rejects.toThrow('La inscripción ya no existe');
-    expect(fetchMock).toHaveBeenCalledWith('/api/talleres/taller-1/inscripciones/ana%40example.com', {
+    await expect(eliminarInscripcion('taller-1', '65a000000000000000000010')).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      message: 'La inscripción ya no existe',
+      status: 404,
+      code: 'INSCRIPTION_NOT_FOUND',
+      contentType: 'application/json; charset=utf-8'
+    });
+    expect(fetchMock).toHaveBeenCalledWith('/api/talleres/taller-1/inscripciones/65a000000000000000000010', {
       method: 'DELETE'
     });
+  });
+
+  it('conserva estado y tipo de contenido cuando la respuesta no es JSON válido', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      headers: { get: () => 'text/html' },
+      json: async () => { throw new SyntaxError('respuesta sensible'); }
+    }));
+
+    const error = await obtenerInscriptos('taller-1').catch((requestError) => requestError);
+
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({
+      status: 502,
+      code: undefined,
+      contentType: 'text/html'
+    });
+    expect(error.message).not.toContain('respuesta sensible');
+  });
+
+  it('rechaza respuestas con estructura inesperada sin exponer el cuerpo', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ detail: 'dato interno' })
+    }));
+
+    const error = await obtenerInscriptos('taller-1').catch((requestError) => requestError);
+
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({
+      status: 200,
+      contentType: 'application/json'
+    });
+    expect(error.message).not.toContain('dato interno');
   });
 });

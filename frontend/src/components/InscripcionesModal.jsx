@@ -40,7 +40,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
     setErrorAccion('');
     setBaja(null);
     setEdicion({
-      emailOriginal: inscripto.email,
+      inscripcionId: inscripto._id,
       nombre: inscripto.nombre,
       email: inscripto.email
     });
@@ -61,7 +61,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
     setGuardando(true);
     setErrorAccion('');
     try {
-      const respuesta = await actualizarInscripcion(taller._id, edicion.emailOriginal, persona);
+      const respuesta = await actualizarInscripcion(taller._id, edicion.inscripcionId, persona);
       setMensaje(respuesta.message || 'Inscripción actualizada correctamente.');
       setEdicion(null);
       await Promise.all([cargarInscriptos(), onChanged?.()]);
@@ -76,7 +76,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
     setGuardando(true);
     setErrorAccion('');
     try {
-      const respuesta = await eliminarInscripcion(taller._id, baja.email);
+      const respuesta = await eliminarInscripcion(taller._id, baja._id);
       setMensaje(respuesta.message || 'Inscripción cancelada correctamente.');
       setBaja(null);
       await Promise.all([cargarInscriptos(), onChanged?.()]);
@@ -119,6 +119,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
             <table className="roster-table">
               <thead>
                 <tr>
+                  <th scope="col">Identificador</th>
                   <th scope="col">Nombre completo</th>
                   <th scope="col">Email</th>
                   <th scope="col">Acciones</th>
@@ -126,7 +127,8 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
               </thead>
               <tbody>
                 {inscriptos.map((inscripto) => (
-                  <tr key={inscripto.email}>
+                  <tr key={inscripto._id}>
+                    <td><code className="registration-id">{inscripto._id}</code></td>
                     <td>{inscripto.nombre}</td>
                     <td>{inscripto.email}</td>
                     <td className="row-actions">
@@ -195,7 +197,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
       {baja && (
         <Modal title="Confirmar baja de inscripción" onClose={cerrarBaja} className="action-modal">
           <p className="confirmation-copy">
-            ¿Estás seguro de que deseas eliminar la inscripción de {baja.nombre}?
+            ¿Estás seguro de que deseas eliminar la inscripción de {baja.nombre} del taller {taller.nombre}?
           </p>
           {errorAccion && <p className="form-message error" role="alert">{errorAccion}</p>}
           <div className="modal-actions">
