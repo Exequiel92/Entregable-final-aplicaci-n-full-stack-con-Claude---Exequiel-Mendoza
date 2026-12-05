@@ -13,9 +13,9 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
-  const [emailEditando, setEmailEditando] = useState('');
-  const [confirmandoBaja, setConfirmandoBaja] = useState('');
-  const [datosEdicion, setDatosEdicion] = useState({ nombre: '', email: '' });
+  const [edicion, setEdicion] = useState(null);
+  const [baja, setBaja] = useState(null);
+  const [errorAccion, setErrorAccion] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   const cargarInscriptos = useCallback(async () => {
@@ -37,10 +37,10 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
 
   function comenzarEdicion(inscripto) {
     setMensaje('');
-    setError('');
-    setConfirmandoBaja('');
-    setEmailEditando(inscripto.email);
-    setDatosEdicion({
+    setErrorAccion('');
+    setBaja(null);
+    setEdicion({
+      emailOriginal: inscripto.email,
       nombre: inscripto.nombre,
       email: inscripto.email
     });
@@ -49,77 +49,89 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
   async function guardarEdicion(event) {
     event.preventDefault();
     const persona = {
-      nombre: datosEdicion.nombre.replace(/\s+/gu, ' ').trim(),
-      email: datosEdicion.email.trim().toLowerCase()
+      nombre: edicion.nombre.replace(/\s+/gu, ' ').trim(),
+      email: edicion.email.trim().toLowerCase()
     };
 
     if (!persona.nombre || !emailValido(persona.email)) {
-      setError('Completá el nombre completo y un correo electrónico válido.');
+      setErrorAccion('Completá el nombre completo y un correo electrónico válido.');
       return;
     }
 
     setGuardando(true);
-    setError('');
+    setErrorAccion('');
     try {
-      const respuesta = await actualizarInscripcion(taller._id, emailEditando, persona);
+      const respuesta = await actualizarInscripcion(taller._id, edicion.emailOriginal, persona);
       setMensaje(respuesta.message || 'Inscripción actualizada correctamente.');
-      setEmailEditando('');
+      setEdicion(null);
       await Promise.all([cargarInscriptos(), onChanged?.()]);
     } catch (actualizacionError) {
-      setError(actualizacionError.message || 'No se pudo actualizar la inscripción.');
+      setErrorAccion(actualizacionError.message || 'No se pudo actualizar la inscripción.');
     } finally {
       setGuardando(false);
     }
   }
 
-  async function confirmarBaja(email) {
+  async function confirmarBaja() {
     setGuardando(true);
-    setError('');
+    setErrorAccion('');
     try {
-      const respuesta = await eliminarInscripcion(taller._id, email);
+      const respuesta = await eliminarInscripcion(taller._id, baja.email);
       setMensaje(respuesta.message || 'Inscripción cancelada correctamente.');
-      setConfirmandoBaja('');
+      setBaja(null);
       await Promise.all([cargarInscriptos(), onChanged?.()]);
     } catch (bajaError) {
-      setError(bajaError.message || 'No se pudo cancelar la inscripción.');
+      setErrorAccion(bajaError.message || 'No se pudo cancelar la inscripción.');
     } finally {
       setGuardando(false);
     }
+  }
+
+  function cerrarEdicion() {
+    if (guardando) return;
+    setEdicion(null);
+    setErrorAccion('');
+  }
+
+  function cerrarBaja() {
+    if (guardando) return;
+    setBaja(null);
+    setErrorAccion('');
   }
 
   return (
-    <Modal title="Personas inscriptas" onClose={onClose} className="roster-modal">
-      <p className="modal-workshop-name">{taller.nombre}</p>
-      {mensaje && <p className="form-message success" role="status">{mensaje}</p>}
-      {error && <p className="form-message error" role="alert">{error}</p>}
+    <>
+      <Modal title="Personas inscriptas" onClose={onClose} className="roster-modal">
+        <p className="modal-workshop-name">{taller.nombre}</p>
+        {mensaje && <p className="form-message success" role="status">{mensaje}</p>}
+        {error && <p className="form-message error" role="alert">{error}</p>}
 
-      {cargando ? (
-        <p role="status">Cargando inscriptos...</p>
-      ) : error && inscriptos.length === 0 ? (
-        <button className="secondary-button" type="button" onClick={cargarInscriptos}>
-          Reintentar
-        </button>
-      ) : inscriptos.length === 0 ? (
-        <p className="empty-state">Todavía no hay personas inscriptas en este taller.</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="roster-table">
-            <thead>
-              <tr>
-                <th scope="col">Nombre completo</th>
-                <th scope="col">Email</th>
-                <th scope="col">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inscriptos.map((inscripto) => (
-                <React.Fragment key={inscripto.email}>
-                  <tr>
+        {cargando ? (
+          <p role="status">Cargando inscriptos...</p>
+        ) : error && inscriptos.length === 0 ? (
+          <button className="secondary-button" type="button" onClick={cargarInscriptos}>
+            Reintentar
+          </button>
+        ) : inscriptos.length === 0 ? (
+          <p className="empty-state">Todavía no hay personas inscriptas en este taller.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="roster-table">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre completo</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inscriptos.map((inscripto) => (
+                  <tr key={inscripto.email}>
                     <td>{inscripto.nombre}</td>
                     <td>{inscripto.email}</td>
                     <td className="row-actions">
                       <button
-                        className="table-action"
+                        className="table-action edit-action"
                         type="button"
                         onClick={() => comenzarEdicion(inscripto)}
                         disabled={guardando}
@@ -130,9 +142,9 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
                         className="table-action danger-action"
                         type="button"
                         onClick={() => {
-                          setError('');
-                          setConfirmandoBaja(inscripto.email);
-                          setEmailEditando('');
+                          setErrorAccion('');
+                          setEdicion(null);
+                          setBaja(inscripto);
                         }}
                         disabled={guardando}
                       >
@@ -140,60 +152,62 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
                       </button>
                     </td>
                   </tr>
-                  {emailEditando === inscripto.email && (
-                    <tr className="edit-row">
-                      <td colSpan="3">
-                        <form className="edit-inscription-form" onSubmit={guardarEdicion}>
-                          <label>
-                            Nombre completo
-                            <input
-                              value={datosEdicion.nombre}
-                              onChange={(event) => setDatosEdicion({ ...datosEdicion, nombre: event.target.value })}
-                              disabled={guardando}
-                              required
-                            />
-                          </label>
-                          <label>
-                            Correo electrónico
-                            <input
-                              type="email"
-                              value={datosEdicion.email}
-                              onChange={(event) => setDatosEdicion({ ...datosEdicion, email: event.target.value })}
-                              disabled={guardando}
-                              required
-                            />
-                          </label>
-                          <div className="edit-actions">
-                            <button type="submit" disabled={guardando}>
-                              {guardando ? 'Guardando...' : 'Guardar cambios'}
-                            </button>
-                            <button className="secondary-button" type="button" onClick={() => setEmailEditando('')}>
-                              Cancelar edición
-                            </button>
-                          </div>
-                        </form>
-                      </td>
-                    </tr>
-                  )}
-                  {confirmandoBaja === inscripto.email && (
-                    <tr className="confirm-row">
-                      <td colSpan="3">
-                        <p>¿Confirmás la baja de {inscripto.nombre}?</p>
-                        <button type="button" className="danger-button" disabled={guardando} onClick={() => confirmarBaja(inscripto.email)}>
-                          {guardando ? 'Procesando...' : 'Confirmar baja'}
-                        </button>
-                        <button type="button" className="secondary-button" disabled={guardando} onClick={() => setConfirmandoBaja('')}>
-                          Cancelar
-                        </button>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Modal>
+
+      {edicion && (
+        <Modal title="Editar inscripción" onClose={cerrarEdicion} className="action-modal">
+          <form className="registration-form modal-form" onSubmit={guardarEdicion}>
+            <label htmlFor="edit-full-name">Nombre completo</label>
+            <input
+              id="edit-full-name"
+              value={edicion.nombre}
+              onChange={(event) => setEdicion({ ...edicion, nombre: event.target.value })}
+              disabled={guardando}
+              required
+            />
+            <label htmlFor="edit-email">Correo electrónico</label>
+            <input
+              id="edit-email"
+              type="email"
+              value={edicion.email}
+              onChange={(event) => setEdicion({ ...edicion, email: event.target.value })}
+              disabled={guardando}
+              required
+            />
+            {errorAccion && <p className="form-message error" role="alert">{errorAccion}</p>}
+            <div className="modal-actions">
+              <button type="submit" disabled={guardando}>
+                {guardando ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+              <button className="secondary-button" type="button" onClick={cerrarEdicion} disabled={guardando}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
-    </Modal>
+
+      {baja && (
+        <Modal title="Confirmar baja de inscripción" onClose={cerrarBaja} className="action-modal">
+          <p className="confirmation-copy">
+            ¿Estás seguro de que deseas eliminar la inscripción de {baja.nombre}?
+          </p>
+          {errorAccion && <p className="form-message error" role="alert">{errorAccion}</p>}
+          <div className="modal-actions">
+            <button className="danger-button" type="button" onClick={confirmarBaja} disabled={guardando}>
+              {guardando ? 'Procesando...' : 'Confirmar baja'}
+            </button>
+            <button className="secondary-button" type="button" onClick={cerrarBaja} disabled={guardando}>
+              Cancelar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
