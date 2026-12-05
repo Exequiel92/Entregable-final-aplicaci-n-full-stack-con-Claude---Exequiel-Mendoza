@@ -1,0 +1,244 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from './App.jsx';
+import {
+  actualizarInscripcion,
+  eliminarInscripcion,
+  inscribirEnTaller,
+  listarTalleresDisponibles,
+  obtenerInscriptos
+} from './services/inscripcionService.js';
+
+vi.mock('./services/inscripcionService.js', () => ({
+  actualizarInscripcion: vi.fn(),
+  eliminarInscripcion: vi.fn(),
+  inscribirEnTaller: vi.fn(),
+  listarTalleresDisponibles: vi.fn(),
+  obtenerInscriptos: vi.fn()
+}));
+
+const talleres = [
+  {
+    _id: 'taller-1',
+    nombre: 'Cerámica',
+    descripcion: 'Técnicas para crear piezas en arcilla.',
+    fechaInicio: '2027-03-15T12:00:00.000Z',
+    cantidadInscriptos: 15,
+    lugaresDisponibles: 2
+  },
+  {
+    _id: 'taller-2',
+    nombre: 'Fotografía',
+    descripcion: 'Introducción a la fotografía urbana.',
+    fechaInicio: '2027-04-20T12:00:00.000Z',
+    cantidadInscriptos: 4,
+    lugaresDisponibles: 1
+  },
+  {
+    _id: 'taller-3',
+    nombre: 'Danza',
+    descripcion: 'Taller completo.',
+    fechaInicio: '2027-05-10T12:00:00.000Z',
+    cantidadInscriptos: 8,
+    lugaresDisponibles: 0
+  }
+];
+
+afterEach(() => cleanup());
+
+describe('App', () => {
+  it('presenta los talleres y abre el modal de inscripción', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+
+    expect(await screen.findByText('Cerámica')).toBeTruthy();
+    expect(screen.getByText('Técnicas para crear piezas en arcilla.')).toBeTruthy();
+    expect(screen.getByText(/15 de marzo de 2027/u)).toBeTruthy();
+    expect(screen.getByText('15 personas inscriptas')).toBeTruthy();
+    expect(screen.getByText('2 lugares disponibles')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inscribirme' })[0]);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('Cerámica', { selector: '.workshop-name' })).toBeTruthy();
+    expect(screen.getByLabelText('Nombre completo')).toBeTruthy();
+    expect(screen.getByLabelText('Correo electrónico')).toBeTruthy();
+    expect(screen.queryByLabelText('Apellido')).toBeNull();
+  });
+
+  it('cierra el modal de inscripción con Escape y con el botón visible', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inscribirme' })[0]);
+    fireEvent.mouseDown(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inscribirme' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('no permite abrir la inscripción para un taller sin cupo', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+
+    await screen.findByText('Danza');
+    const tarjetaCompleta = screen.getByText('Danza').closest('li');
+    expect(tarjetaCompleta.querySelector('.select-button').disabled).toBe(true);
+    expect(tarjetaCompleta.querySelector('.roster-button').disabled).toBe(false);
+  });
+
+  it('muestra el estado vacío cuando no hay talleres disponibles', async () => {
+    listarTalleresDisponibles.mockResolvedValue([]);
+    render(<App />);
+
+    expect(await screen.findByText('En este momento no hay talleres con lugares disponibles.')).toBeTruthy();
+  });
+
+  it('muestra un error de carga y permite reintentar', async () => {
+    listarTalleresDisponibles
+      .mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'))
+      .mockResolvedValueOnce(talleres);
+    render(<App />);
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Cerámica')).toBeTruthy();
+    expect(listarTalleresDisponibles).toHaveBeenCalledTimes(2);
+  });
+
+  it('inscribe con nombre completo y email; actualiza cupos y permite otro taller', async () => {
+    listarTalleresDisponibles
+      .mockResolvedValueOnce(talleres)
+      .mockResolvedValueOnce([talleres[1], talleres[2]]);
+    inscribirEnTaller.mockResolvedValue({
+      success: true,
+      data: { tallerId: 'taller-1', lugaresDisponibles: 0 },
+      message: 'Inscripción realizada correctamente.'
+    });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inscribirme' })[0]);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana María Pérez' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
+
+    await waitFor(() => expect(inscribirEnTaller).toHaveBeenCalledWith('taller-1', {
+      nombre: 'Ana María Pérez',
+      email: 'ana@example.com'
+    }));
+    expect(await screen.findByRole('status')).toBeTruthy();
+    await waitFor(() => expect(listarTalleresDisponibles).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Cerámica')).toBeNull();
+    fireEvent.click(screen.getByText('Fotografía').closest('li').querySelector('.select-button'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('muestra la lista de inscriptos y cierra su modal con Escape', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos.mockResolvedValue({
+      tallerId: 'taller-1',
+      lugaresDisponibles: 1,
+      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+    });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Nombre completo' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Apellido' })).toBeNull();
+    expect(screen.getByText('ada@example.com')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('muestra cuando todavía no hay inscriptos', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos.mockResolvedValue({ tallerId: 'taller-1', lugaresDisponibles: 2, inscriptos: [] });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    expect(await screen.findByText('Todavía no hay personas inscriptas en este taller.')).toBeTruthy();
+  });
+
+  it('permite editar y dar de baja con confirmación y actualiza los cupos', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos
+      .mockResolvedValueOnce({
+        tallerId: 'taller-1',
+        lugaresDisponibles: 1,
+        inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+      })
+      .mockResolvedValueOnce({
+        tallerId: 'taller-1',
+        lugaresDisponibles: 1,
+        inscriptos: [{ nombre: 'Augusta Ada King', email: 'ada@example.com' }]
+      })
+      .mockResolvedValueOnce({ tallerId: 'taller-1', lugaresDisponibles: 2, inscriptos: [] });
+    actualizarInscripcion.mockResolvedValue({ success: true, message: 'Inscripción actualizada correctamente.' });
+    eliminarInscripcion.mockResolvedValue({ success: true, message: 'Inscripción cancelada correctamente.' });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Augusta Ada King' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(actualizarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com', {
+      nombre: 'Augusta Ada King', email: 'ada@example.com'
+    }));
+    expect(await screen.findByText('Augusta Ada King')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
+    expect(screen.getByText(/¿Confirmás la baja/u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar', exact: true }));
+    expect(eliminarInscripcion).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
+    await waitFor(() => expect(eliminarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com'));
+    expect(await screen.findByText('Todavía no hay personas inscriptas en este taller.')).toBeTruthy();
+    expect(listarTalleresDisponibles).toHaveBeenCalledTimes(3);
+  });
+
+  it('impide enviar inscripción si faltan campos', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inscribirme' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(inscribirEnTaller).not.toHaveBeenCalled();
+  });
+
+  it('muestra errores del servidor al editar o dar de baja una inscripción', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos.mockResolvedValue({
+      tallerId: 'taller-1',
+      lugaresDisponibles: 1,
+      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+    });
+    actualizarInscripcion.mockRejectedValue(new Error('Ese email ya está registrado en el taller.'));
+    eliminarInscripcion.mockRejectedValue(new Error('No se pudo completar la baja.'));
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Ese email ya está registrado');
+    expect(screen.getByText('ada@example.com')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo completar la baja');
+    expect(screen.getByText('ada@example.com')).toBeTruthy();
+  });
+});

@@ -243,3 +243,171 @@ describe('POST /api/talleres/:id/inscripciones', () => {
     }
   });
 });
+
+describe('Gestión de inscriptos', () => {
+  it('devuelve JSON con una lista vacía para un taller sin inscriptos', async () => {
+    await crearTaller({ cupo: 2 });
+
+    const response = await request(app).get(rutaInscripcion());
+
+    assert.equal(response.status, 200);
+    assert.match(response.type, /json/u);
+    assert.deepEqual(response.body, {
+      success: true,
+      data: { tallerId, lugaresDisponibles: 2, inscriptos: [] },
+      message: 'Inscriptos obtenidos correctamente'
+    });
+  });
+
+  it('responde JSON 404 si el taller no existe', async () => {
+    const response = await request(app)
+      .get(rutaInscripcion('65a000000000000000000099'));
+
+    assert.equal(response.status, 404);
+    assert.match(response.type, /json/u);
+    assert.deepEqual(response.body, {
+      success: false,
+      error: { code: 'WORKSHOP_NOT_FOUND', message: 'El taller no existe' }
+    });
+  });
+
+  it('responde JSON 400 si el identificador tiene un formato inválido', async () => {
+    const response = await request(app).get(rutaInscripcion('id-invalido'));
+
+    assert.equal(response.status, 400);
+    assert.match(response.type, /json/u);
+    assert.equal(response.body.error.code, 'INVALID_WORKSHOP_ID');
+  });
+
+  it('lista el nombre completo y conserva legibles las inscripciones anteriores', async () => {
+    const taller = await crearTaller({
+      cupo: 4,
+      inscriptos: [
+        { nombre: 'Ada Lovelace', email: 'ada@example.com' },
+        { nombre: 'Grace Hopper', email: 'grace@example.com' }
+      ]
+    });
+    await Taller.collection.updateOne(
+      { _id: taller._id },
+      { $set: { 'inscriptos.1.apellido': 'Hopper' } }
+    );
+
+    const response = await request(app).get(rutaInscripcion());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.data, {
+      tallerId,
+      lugaresDisponibles: 2,
+      inscriptos: [
+        { nombre: 'Ada Lovelace', email: 'ada@example.com' },
+        { nombre: 'Grace Hopper', email: 'grace@example.com' }
+      ]
+    });
+    const almacenado = await Taller.collection.findOne({ _id: taller._id });
+    assert.equal(almacenado.inscriptos[1].apellido, 'Hopper');
+  });
+
+  it('calcula inscriptos y disponibilidad con los datos reales tras inscribir y dar de baja', async () => {
+    await crearTaller({
+      cupo: 4,
+      inscriptos: [{ nombre: 'Ana Pérez', email: 'ana@example.com' }]
+    });
+
+    const inicial = await request(app).get('/api/talleres');
+    assert.equal(inicial.body.data[0].cantidadInscriptos, 1);
+    assert.equal(inicial.body.data[0].lugaresDisponibles, 3);
+
+    const inscripcion = await request(app).post(rutaInscripcion()).send({
+      nombre: 'Luis Gómez',
+      email: 'luis@example.com'
+    });
+    assert.equal(inscripcion.status, 201);
+
+    const despuesDeInscribir = await request(app).get('/api/talleres');
+    assert.equal(despuesDeInscribir.body.data[0].cantidadInscriptos, 2);
+    assert.equal(despuesDeInscribir.body.data[0].lugaresDisponibles, 2);
+
+    const baja = await request(app).delete(`${rutaInscripcion()}/luis%40example.com`);
+    assert.equal(baja.status, 200);
+
+    const despuesDeBaja = await request(app).get('/api/talleres');
+    assert.equal(despuesDeBaja.body.data[0].cantidadInscriptos, 1);
+    assert.equal(despuesDeBaja.body.data[0].lugaresDisponibles, 3);
+  });
+
+  it('guarda el nombre completo en el campo existente', async () => {
+    await crearTaller();
+
+    const response = await request(app).post(rutaInscripcion()).send({
+      nombre: 'Ana María López',
+      email: 'ana@example.com'
+    });
+
+    assert.equal(response.status, 201);
+    const [persona] = (await Taller.findById(tallerId).lean()).inscriptos;
+    assert.deepEqual(persona, { nombre: 'Ana María López', email: 'ana@example.com' });
+  });
+
+  it('edita una inscripción y normaliza el nuevo email', async () => {
+    await crearTaller({ inscriptos: [{ nombre: 'Ana Pérez', email: 'ana@example.com' }] });
+
+    const response = await request(app)
+      .patch(`${rutaInscripcion()}/ana%40example.com`)
+      .send({ nombre: 'Laura Gómez', email: '  LAURA@Example.com  ' });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.lugaresDisponibles, 2);
+    const [persona] = (await Taller.findById(tallerId).lean()).inscriptos;
+    assert.deepEqual(persona, { nombre: 'Laura Gómez', email: 'laura@example.com' });
+  });
+
+  it('rechaza editar con un email ya inscripto y conserva los datos', async () => {
+    await crearTaller({ inscriptos: [
+      { nombre: 'Ana Pérez', email: 'ana@example.com' },
+      { nombre: 'Luis Díaz', email: 'luis@example.com' }
+    ] });
+
+    const response = await request(app)
+      .patch(`${rutaInscripcion()}/ana%40example.com`)
+      .send({ nombre: 'Ana Pérez', email: 'LUIS@example.com' });
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'DUPLICATE_INSCRIPTION');
+    const { inscriptos } = await Taller.findById(tallerId).lean();
+    assert.equal(inscriptos[0].email, 'ana@example.com');
+  });
+
+  it('responde 404 al editar una inscripción inexistente', async () => {
+    await crearTaller();
+    const response = await request(app)
+      .patch(`${rutaInscripcion()}/ausente%40example.com`)
+      .send({ nombre: 'Ana Pérez', email: 'ana@example.com' });
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, 'INSCRIPTION_NOT_FOUND');
+  });
+
+  it('da de baja una sola inscripción y libera un lugar', async () => {
+    await crearTaller({ cupo: 3, inscriptos: [
+      { nombre: 'Ana Pérez', email: '  Ana@Example.com  ' },
+      { nombre: 'Duplicada', email: 'ana@example.com' },
+      { nombre: 'Luis Díaz', email: 'luis@example.com' }
+    ] });
+
+    const response = await request(app).delete(`${rutaInscripcion()}/ana%40example.com`);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.lugaresDisponibles, 1);
+    const { inscriptos } = await Taller.findById(tallerId).lean();
+    assert.equal(inscriptos.length, 2);
+    assert.equal(inscriptos.filter(({ email }) => email.trim().toLowerCase() === 'ana@example.com').length, 1);
+  });
+
+  it('responde 404 al dar de baja una inscripción inexistente', async () => {
+    await crearTaller();
+    const response = await request(app).delete(`${rutaInscripcion()}/ausente%40example.com`);
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, 'INSCRIPTION_NOT_FOUND');
+  });
+});

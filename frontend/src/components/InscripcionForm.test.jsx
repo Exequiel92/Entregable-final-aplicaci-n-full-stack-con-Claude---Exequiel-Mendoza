@@ -27,14 +27,15 @@ describe('InscripcionForm', () => {
     expect(screen.getByText('Cerámica')).toBeTruthy();
     expect(screen.getByLabelText('Nombre completo')).toBeTruthy();
     expect(screen.getByLabelText('Correo electrónico')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Inscribirme' })).toBeTruthy();
+    expect(screen.queryByLabelText('Apellido')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Confirmar inscripción' })).toBeTruthy();
   });
 
   it('no envía el formulario con datos vacíos o email inválido', async () => {
     render(<InscripcionForm {...propiedades} />);
     fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: '   ' } });
     fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'email-invalido' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
 
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(inscribirEnTaller).not.toHaveBeenCalled();
@@ -42,15 +43,15 @@ describe('InscripcionForm', () => {
 
   it('envía los datos normalizados y muestra confirmación', async () => {
     render(<InscripcionForm {...propiedades} />);
-    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: '  Ana   María  ' } });
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: '  Ana   María Pérez  ' } });
     fireEvent.change(screen.getByLabelText('Correo electrónico'), {
       target: { value: '  Ana.Maria@Example.COM  ' }
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
 
     await waitFor(() => {
       expect(inscribirEnTaller).toHaveBeenCalledWith(propiedades.tallerId, {
-        nombre: 'Ana María',
+        nombre: 'Ana María Pérez',
         email: 'ana.maria@example.com'
       });
     });
@@ -61,9 +62,9 @@ describe('InscripcionForm', () => {
     let resolver;
     inscribirEnTaller.mockReturnValue(new Promise((resolve) => { resolver = resolve; }));
     render(<InscripcionForm {...propiedades} />);
-    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Pérez' } });
     fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
 
     expect(await screen.findByText('Enviando inscripción...')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Enviando inscripción...' }).disabled).toBe(true);
@@ -74,9 +75,9 @@ describe('InscripcionForm', () => {
   it('muestra claramente el error de cupo completo', async () => {
     inscribirEnTaller.mockRejectedValue(new Error('El taller no tiene lugares disponibles'));
     render(<InscripcionForm {...propiedades} />);
-    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Pérez' } });
     fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inscribirme' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('El taller no tiene lugares disponibles');
   });

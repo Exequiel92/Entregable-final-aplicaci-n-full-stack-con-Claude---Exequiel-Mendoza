@@ -48,6 +48,7 @@ describe('GET /api/talleres', () => {
         nombre: 'Cerámica inicial',
         descripcion: 'Técnicas básicas de cerámica.',
         fechaInicio: fechaInicio.toISOString(),
+        cantidadInscriptos: 2,
         lugaresDisponibles: 6
       }],
       message: 'Talleres disponibles obtenidos correctamente'
@@ -78,6 +79,7 @@ describe('GET /api/talleres', () => {
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.data.map(({ nombre }) => nombre), ['Con lugar']);
     assert.equal(response.body.data[0]._id, talleres[1]._id.toString());
+    assert.equal(response.body.data[0].cantidadInscriptos, 1);
     assert.equal(response.body.data[0].lugaresDisponibles, 1);
   });
 

@@ -3,7 +3,7 @@ import { inscribirEnTaller } from '../services/inscripcionService.js';
 
 const emailBasicoValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email);
 
-export function InscripcionForm({ tallerId, tallerNombre }) {
+export function InscripcionForm({ tallerId, tallerNombre, onSuccess, onCancel }) {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -18,7 +18,7 @@ export function InscripcionForm({ tallerId, tallerNombre }) {
     const nombreNormalizado = nombre.replace(/\s+/gu, ' ').trim();
     const emailNormalizado = email.trim().toLowerCase();
     if (!nombreNormalizado || !emailBasicoValido(emailNormalizado)) {
-      setMensajeError('Ingresá tu nombre y un correo electrónico válido.');
+      setMensajeError('Ingresá tu nombre completo y un correo electrónico válido.');
       return;
     }
 
@@ -29,6 +29,7 @@ export function InscripcionForm({ tallerId, tallerNombre }) {
         email: emailNormalizado
       });
       setMensajeExito(respuesta.message || 'Inscripción realizada correctamente');
+      onSuccess?.(respuesta);
     } catch (error) {
       setMensajeError(error.message || 'No se pudo completar la inscripción. Intentá nuevamente.');
     } finally {
@@ -64,8 +65,13 @@ export function InscripcionForm({ tallerId, tallerNombre }) {
       />
 
       <button type="submit" disabled={cargando}>
-        {cargando ? 'Enviando inscripción...' : 'Inscribirme'}
+        {cargando ? 'Enviando inscripción...' : 'Confirmar inscripción'}
       </button>
+      {onCancel && (
+        <button className="secondary-button" type="button" onClick={onCancel} disabled={cargando}>
+          Cancelar
+        </button>
+      )}
       {mensajeError && <p className="form-message error" role="alert">{mensajeError}</p>}
       {mensajeExito && <p className="form-message success" role="status">{mensajeExito}</p>}
     </form>
