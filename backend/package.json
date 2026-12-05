@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "trello": "node --env-file-if-exists=.env scripts/syncTrelloTask.js",
+    "migrate:registration-ids": "node --env-file-if-exists=.env scripts/migrateRegistrationIds.js",
     "test": "node --test"
   },
   "dependencies": {

@@ -1,10 +1,10 @@
 import { TrelloSyncError } from '../services/trelloTaskSyncService.js';
 
-const SUPPORTED_ACTIONS = new Set(['show', 'start', 'finish', 'block']);
+const SUPPORTED_ACTIONS = new Set(['show', 'start', 'finish', 'block', 'reopen']);
 
 export function parseTrelloCommand(args) {
   if (!Array.isArray(args) || args.length < 2 || args.length > 3) {
-    throw new TrelloSyncError('Usage: trello <show|start|finish|block> <HU-XX|TASK-XX> [--tests-passed]');
+    throw new TrelloSyncError('Usage: trello <show|start|finish|block|reopen> <HU-XX|TASK-XX> [--tests-passed]');
   }
 
   const [action, rawCode, flag] = args;

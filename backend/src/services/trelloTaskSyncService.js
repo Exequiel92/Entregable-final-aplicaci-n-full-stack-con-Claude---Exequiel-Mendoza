@@ -10,7 +10,8 @@ const STATUS_NAMES = [
 const TRANSITIONS = {
   start: { from: ['Backlog'], to: 'En desarrollo' },
   finish: { from: ['En desarrollo'], to: 'En revisión' },
-  block: { from: ['Backlog', 'En desarrollo', 'En revisión'], to: 'Bloqueadas' }
+  block: { from: ['Backlog', 'En desarrollo', 'En revisión'], to: 'Bloqueadas' },
+  reopen: { from: ['En revisión'], to: 'Backlog' }
 };
 
 export class TrelloSyncError extends Error {
