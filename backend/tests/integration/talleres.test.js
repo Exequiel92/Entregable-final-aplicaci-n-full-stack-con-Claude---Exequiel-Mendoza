@@ -94,6 +94,141 @@ describe('GET /api/talleres', () => {
     });
   });
 
+  describe('POST /api/talleres', () => {
+    it('crea un taller sin inscriptos y responde con disponibilidad inicial', async () => {
+      const fechaInicio = new Date('2027-05-05T00:00:00.000Z');
+
+      const response = await request(app).post('/api/talleres').send({
+        nombre: 'Coro',
+        descripcion: 'Turno mañana',
+        cupo: 15,
+        fechaInicio: '2027-05-05'
+      });
+
+      assert.equal(response.status, 201);
+      assert.match(response.type, /json/u);
+      assert.deepEqual(response.body, {
+        success: true,
+        data: {
+          _id: response.body.data._id,
+          nombre: 'Coro',
+          descripcion: 'Turno mañana',
+          cupo: 15,
+          fechaInicio: fechaInicio.toISOString(),
+          cantidadInscriptos: 0,
+          lugaresDisponibles: 15
+        },
+        message: 'Taller creado correctamente'
+      });
+      assert.match(response.body.data._id, /^[a-f\d]{24}$/iu);
+      const guardado = await Taller.findById(response.body.data._id).lean();
+      assert.deepEqual(guardado.inscriptos, []);
+
+      const listado = await request(app).get('/api/talleres');
+      assert.equal(listado.status, 200);
+      assert.match(listado.type, /json/u);
+      assert.deepEqual(listado.body.data.map(({ _id, nombre, lugaresDisponibles }) => ({
+        _id, nombre, lugaresDisponibles
+      })), [{
+        _id: response.body.data._id,
+        nombre: 'Coro',
+        lugaresDisponibles: 15
+      }]);
+    });
+
+    it('rechaza datos inválidos con errores JSON que identifican el campo', async () => {
+      const base = {
+        nombre: 'Dibujo',
+        descripcion: 'Técnicas iniciales de dibujo.',
+        cupo: 5,
+        fechaInicio: '2027-06-01T12:00:00.000Z'
+      };
+      const casos = [
+        { body: {}, mensaje: /nombre.*descripción.*cupo.*fecha de inicio/iu },
+        { body: { ...base, nombre: '   ' }, mensaje: /nombre/iu },
+        { body: { ...base, descripcion: '' }, mensaje: /descripción/iu },
+        { body: { ...base, cupo: 0 }, mensaje: /cupo/iu },
+        { body: { ...base, cupo: -1 }, mensaje: /cupo/iu },
+        { body: { ...base, cupo: 1.5 }, mensaje: /cupo/iu },
+        { body: { ...base, cupo: '5' }, mensaje: /cupo/iu },
+        { body: { ...base, fechaInicio: 'no-es-una-fecha' }, mensaje: /fecha de inicio/iu },
+        { body: { ...base, fechaInicio: '2027-02-30' }, mensaje: /fecha de inicio/iu },
+        { body: { ...base, inscriptos: [] }, mensaje: /campos adicionales/iu },
+        { body: { ...base, lugaresDisponibles: 500 }, mensaje: /campos adicionales/iu },
+        { body: { ...base, cantidadInscriptos: 0 }, mensaje: /campos adicionales/iu }
+      ];
+
+      for (const { body, mensaje } of casos) {
+        const response = await request(app).post('/api/talleres').send(body);
+
+        assert.equal(response.status, 400);
+        assert.match(response.type, /json/u);
+        assert.equal(response.body.success, false);
+        assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+        assert.match(response.body.error.message, mensaje);
+      }
+
+      assert.equal(await Taller.countDocuments(), 0);
+    });
+  });
+
+  it('responde JSON 404 para rutas no registradas', async () => {
+    const response = await request(app).post('/api/talleres/ruta-inexistente').send({});
+
+    assert.equal(response.status, 404);
+    assert.match(response.type, /json/u);
+    assert.deepEqual(response.body, {
+      success: false,
+      error: {
+        code: 'ROUTE_NOT_FOUND',
+        message: 'La ruta solicitada no existe'
+      }
+    });
+  });
+
+  it('responde JSON 500 si ocurre un error interno al crear un taller', async () => {
+    const crearOriginal = Taller.create;
+    Taller.create = () => Promise.reject(new Error('detalle interno de creación'));
+
+    try {
+      const response = await request(app).post('/api/talleres').send({
+        nombre: 'Coro',
+        descripcion: 'Turno mañana',
+        cupo: 15,
+        fechaInicio: '2027-05-05'
+      });
+
+      assert.equal(response.status, 500);
+      assert.match(response.type, /json/u);
+      assert.deepEqual(response.body, {
+        success: false,
+        error: {
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Ocurrió un error interno del servidor'
+        }
+      });
+      assert.equal(JSON.stringify(response.body).includes('detalle interno de creación'), false);
+    } finally {
+      Taller.create = crearOriginal;
+    }
+  });
+
+  it('devuelve errores uniformes para JSON malformado', async () => {
+    const response = await request(app)
+      .post('/api/talleres')
+      .set('Content-Type', 'application/json')
+      .send('{"nombre":');
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(response.body, {
+      success: false,
+      error: {
+        code: 'INVALID_JSON',
+        message: 'El cuerpo de la solicitud debe ser JSON válido'
+      }
+    });
+  });
+
   it('responde con error uniforme HTTP 500 ante un error inesperado de consulta', async () => {
     const aggregateOriginal = Taller.aggregate;
     Taller.aggregate = () => Promise.reject(new Error('detalle interno de prueba'));

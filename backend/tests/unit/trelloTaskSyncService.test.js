@@ -83,6 +83,37 @@ describe('Trello task sync service', () => {
     assert.equal(result.verified, true);
   });
 
+  it('reabre una tarjeta de En revisión en Backlog y verifica el estado', async () => {
+    const { service, calls } = setup({ listId: 'review' });
+
+    const result = await service.syncTask({ action: 'reopen', code: 'TASK-01' });
+
+    assert.equal(result.from, 'En revisión');
+    assert.equal(result.to, 'Backlog');
+    assert.equal(result.verified, true);
+    assert.deepEqual(calls.moves, [{ id: 'card-1', target: 'backlog' }]);
+  });
+
+  it('es idempotente al reabrir una tarjeta que ya está en Backlog', async () => {
+    const { service, calls } = setup({ listId: 'backlog' });
+
+    const result = await service.syncTask({ action: 'reopen', code: 'TASK-01' });
+
+    assert.equal(result.changed, false);
+    assert.deepEqual(calls.moves, []);
+  });
+
+  it('solo permite reabrir tarjetas desde En revisión', async (t) => {
+    for (const listId of ['development', 'testing', 'completed', 'blocked']) {
+      await t.test(listId, async () => {
+        const { service, calls } = setup({ listId });
+
+        await assert.rejects(service.syncTask({ action: 'reopen', code: 'TASK-01' }), /transition|state/i);
+        assert.deepEqual(calls.moves, []);
+      });
+    }
+  });
+
   it('no confunde TASK-09 con TASK-090 ni con menciones en la descripción', async () => {
     const { service, client, calls } = setup({ code: 'TASK-09' });
     const exactCard = {

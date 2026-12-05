@@ -8,6 +8,9 @@ import { runTrelloCommand } from '../../scripts/syncTrelloTask.js';
 
 describe('Trello CLI command parser', () => {
   it('acepta start y block con códigos HU o TASK', () => {
+    assert.deepEqual(parseTrelloCommand(['reopen', 'TASK-09']), {
+      action: 'reopen', code: 'TASK-09', testsPassed: false
+    });
     assert.deepEqual(parseTrelloCommand(['start', 'TASK-09']), {
       action: 'start', code: 'TASK-09', testsPassed: false
     });
@@ -31,6 +34,7 @@ describe('Trello CLI command parser', () => {
     assert.throws(() => parseTrelloCommand(['testing', 'TASK-09']), /action|command/i);
     assert.throws(() => parseTrelloCommand(['approve', 'TASK-09']), /action|command/i);
     assert.throws(() => parseTrelloCommand(['start', 'TASK-09', 'extra']), /usage|argument/i);
+    assert.throws(() => parseTrelloCommand(['reopen', 'TASK-09', 'extra']), /usage|argument/i);
   });
 
   it('informa solo nombres de variables faltantes, nunca sus valores', () => {
