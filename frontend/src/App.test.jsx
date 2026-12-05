@@ -1,9 +1,10 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from './App.jsx';
 import {
   actualizarInscripcion,
+  crearTaller,
   eliminarInscripcion,
   inscribirEnTaller,
   listarTalleresDisponibles,
@@ -12,6 +13,7 @@ import {
 
 vi.mock('./services/inscripcionService.js', () => ({
   actualizarInscripcion: vi.fn(),
+  crearTaller: vi.fn(),
   eliminarInscripcion: vi.fn(),
   inscribirEnTaller: vi.fn(),
   listarTalleresDisponibles: vi.fn(),
@@ -48,6 +50,47 @@ const talleres = [
 afterEach(() => cleanup());
 
 describe('App', () => {
+  it('crea un taller desde el modal y actualiza el listado', async () => {
+    const tallerNuevo = {
+      _id: 'taller-nuevo',
+      nombre: 'Dibujo',
+      descripcion: 'Técnicas iniciales.',
+      fechaInicio: '2027-06-01T12:00:00.000Z',
+      cantidadInscriptos: 0,
+      lugaresDisponibles: 4
+    };
+    listarTalleresDisponibles
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([tallerNuevo]);
+    crearTaller.mockResolvedValue({
+      success: true,
+      data: tallerNuevo,
+      message: 'Taller creado correctamente'
+    });
+    render(<App />);
+
+    await screen.findByText('En este momento no hay talleres con lugares disponibles.');
+    fireEvent.click(screen.getByRole('button', { name: 'Crear taller' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Crear taller' });
+    fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Dibujo' } });
+    fireEvent.change(within(dialog).getByLabelText('Descripción'), { target: { value: 'Técnicas iniciales.' } });
+    fireEvent.change(within(dialog).getByLabelText('Cupo'), { target: { value: '4' } });
+    fireEvent.change(within(dialog).getByLabelText('Fecha de inicio'), { target: { value: '2027-06-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear taller' }));
+
+    await waitFor(() => expect(crearTaller).toHaveBeenCalledWith({
+      nombre: 'Dibujo',
+      descripcion: 'Técnicas iniciales.',
+      cupo: 4,
+      fechaInicio: '2027-06-01'
+    }));
+    expect(await screen.findByText('Dibujo')).toBeTruthy();
+    expect(await screen.findByText('Taller creado correctamente')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Crear taller' })).toBeNull();
+    expect(listarTalleresDisponibles).toHaveBeenCalledTimes(2);
+  });
+
   it('presenta los talleres y abre el modal de inscripción', async () => {
     listarTalleresDisponibles.mockResolvedValue(talleres);
     render(<App />);
@@ -144,13 +187,15 @@ describe('App', () => {
     obtenerInscriptos.mockResolvedValue({
       tallerId: 'taller-1',
       lugaresDisponibles: 1,
-      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+      inscriptos: [{ _id: 'inscription-1', nombre: 'Ada Lovelace', email: 'ada@example.com' }]
     });
     render(<App />);
 
     await screen.findByText('Cerámica');
     fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Identificador' })).toBeTruthy();
+    expect(screen.getByText('inscription-1')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Nombre completo' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Apellido' })).toBeNull();
     expect(screen.getByText('ada@example.com')).toBeTruthy();
@@ -163,7 +208,7 @@ describe('App', () => {
     obtenerInscriptos.mockResolvedValue({
       tallerId: 'taller-1',
       lugaresDisponibles: 1,
-      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+      inscriptos: [{ _id: 'inscription-1', nombre: 'Ada Lovelace', email: 'ada@example.com' }]
     });
     render(<App />);
 
@@ -210,12 +255,12 @@ describe('App', () => {
       .mockResolvedValueOnce({
         tallerId: 'taller-1',
         lugaresDisponibles: 1,
-        inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+        inscriptos: [{ _id: 'inscription-1', nombre: 'Ada Lovelace', email: 'ada@example.com' }]
       })
       .mockResolvedValueOnce({
         tallerId: 'taller-1',
         lugaresDisponibles: 1,
-        inscriptos: [{ nombre: 'Augusta Ada King', email: 'ada@example.com' }]
+        inscriptos: [{ _id: 'inscription-1', nombre: 'Augusta Ada King', email: 'ada@example.com' }]
       })
       .mockResolvedValueOnce({ tallerId: 'taller-1', lugaresDisponibles: 2, inscriptos: [] });
     actualizarInscripcion.mockResolvedValue({ success: true, message: 'Inscripción actualizada correctamente.' });
@@ -228,7 +273,7 @@ describe('App', () => {
     expect(screen.getByRole('dialog', { name: 'Editar inscripción' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Augusta Ada King' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-    await waitFor(() => expect(actualizarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com', {
+    await waitFor(() => expect(actualizarInscripcion).toHaveBeenCalledWith('taller-1', 'inscription-1', {
       nombre: 'Augusta Ada King', email: 'ada@example.com'
     }));
     expect(await screen.findByText('Augusta Ada King')).toBeTruthy();
@@ -237,7 +282,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
     expect(screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })).toBeTruthy();
-    expect(screen.getByText('¿Estás seguro de que deseas eliminar la inscripción de Augusta Ada King?')).toBeTruthy();
+    expect(screen.getByText('¿Estás seguro de que deseas eliminar la inscripción de Augusta Ada King del taller Cerámica?')).toBeTruthy();
     const accionesBaja = screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })
       .querySelector('.modal-actions');
     expect(accionesBaja.children[0].classList.contains('danger-button')).toBe(true);
@@ -255,7 +300,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
     expect(screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
-    await waitFor(() => expect(eliminarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com'));
+    await waitFor(() => expect(eliminarInscripcion).toHaveBeenCalledWith('taller-1', 'inscription-1'));
     expect(await screen.findByText('Todavía no hay personas inscriptas en este taller.')).toBeTruthy();
     expect(listarTalleresDisponibles).toHaveBeenCalledTimes(3);
   });
@@ -275,7 +320,7 @@ describe('App', () => {
     obtenerInscriptos.mockResolvedValue({
       tallerId: 'taller-1',
       lugaresDisponibles: 1,
-      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+      inscriptos: [{ _id: 'inscription-1', nombre: 'Ada Lovelace', email: 'ada@example.com' }]
     });
     actualizarInscripcion.mockRejectedValue(new Error('Ese email ya está registrado en el taller.'));
     eliminarInscripcion.mockRejectedValue(new Error('No se pudo completar la baja.'));

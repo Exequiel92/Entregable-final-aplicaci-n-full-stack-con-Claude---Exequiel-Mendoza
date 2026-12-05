@@ -56,6 +56,20 @@ input {
   margin-bottom: 14px;
 }
 
+.section-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.create-workshop-button {
+  min-height: 40px;
+  width: auto;
+  margin: 0;
+  padding: 8px 13px;
+}
+
 .section-heading .eyebrow {
   margin-bottom: 5px;
 }
@@ -344,6 +358,12 @@ button.modal-close {
   letter-spacing: 0.04em;
 }
 
+.registration-id {
+  color: #59665e;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
 .row-actions {
   display: flex;
   min-width: 320px;
@@ -530,6 +550,12 @@ button:disabled {
 
   .section-heading {
     align-items: start;
+  }
+
+  .section-heading-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .modal-backdrop {

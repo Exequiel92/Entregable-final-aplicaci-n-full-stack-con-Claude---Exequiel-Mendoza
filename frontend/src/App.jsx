@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { CrearTallerModal } from './components/CrearTallerModal.jsx';
 import { InscripcionForm } from './components/InscripcionForm.jsx';
 import { InscripcionesModal } from './components/InscripcionesModal.jsx';
 import { Modal } from './components/Modal.jsx';
@@ -18,6 +19,7 @@ export function App() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [modalInscripcion, setModalInscripcion] = useState(null);
+  const [modalCrearTaller, setModalCrearTaller] = useState(false);
   const [modalInscriptos, setModalInscriptos] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
 
@@ -44,6 +46,11 @@ export function App() {
     await cargarTalleres();
   }
 
+  async function manejarTallerCreado(respuesta) {
+    setMensajeExito(respuesta.message || 'Taller creado correctamente.');
+    await cargarTalleres();
+  }
+
   return (
     <main className="page-shell">
       <section className="registration-card" aria-labelledby="page-title">
@@ -59,9 +66,21 @@ export function App() {
               <p className="eyebrow">Programación</p>
               <h2 id="workshops-title">Talleres disponibles</h2>
             </div>
-            {!cargando && talleres.length > 0 && (
-              <span className="availability-count">{talleres.length} actividades</span>
-            )}
+            <div className="section-heading-actions">
+              {!cargando && talleres.length > 0 && (
+                <span className="availability-count">{talleres.length} actividades</span>
+              )}
+              <button
+                className="create-workshop-button"
+                type="button"
+                onClick={() => {
+                  setMensajeExito('');
+                  setModalCrearTaller(true);
+                }}
+              >
+                Crear taller
+              </button>
+            </div>
           </div>
 
           {cargando ? (
@@ -136,6 +155,12 @@ export function App() {
             onCancel={() => setModalInscripcion(null)}
           />
         </Modal>
+      )}
+      {modalCrearTaller && (
+        <CrearTallerModal
+          onClose={() => setModalCrearTaller(false)}
+          onCreated={manejarTallerCreado}
+        />
       )}
       {modalInscriptos && (
         <InscripcionesModal
