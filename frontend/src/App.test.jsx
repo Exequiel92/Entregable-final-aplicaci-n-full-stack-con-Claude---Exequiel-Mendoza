@@ -158,6 +158,42 @@ describe('App', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('abre la edición en un modal separado con los datos precargados y permite cancelarla', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos.mockResolvedValue({
+      tallerId: 'taller-1',
+      lugaresDisponibles: 1,
+      inscriptos: [{ nombre: 'Ada Lovelace', email: 'ada@example.com' }]
+    });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    await screen.findByText('ada@example.com');
+    const editar = screen.getByRole('button', { name: 'Editar' });
+    const eliminar = screen.getByRole('button', { name: 'Eliminar inscripción' });
+    expect(editar.type).toBe('button');
+    expect(eliminar.type).toBe('button');
+    expect(editar.classList.contains('edit-action')).toBe(true);
+    expect(eliminar.classList.contains('danger-action')).toBe(true);
+
+    fireEvent.click(editar);
+    expect(screen.getByRole('dialog', { name: 'Editar inscripción' })).toBeTruthy();
+    expect(screen.getByLabelText('Nombre completo').value).toBe('Ada Lovelace');
+    expect(screen.getByLabelText('Correo electrónico').value).toBe('ada@example.com');
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar', exact: true }));
+    expect(screen.queryByRole('dialog', { name: 'Editar inscripción' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Personas inscriptas' })).toBeTruthy();
+    expect(actualizarInscripcion).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Editar inscripción' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Personas inscriptas' })).toBeTruthy();
+  });
+
   it('muestra cuando todavía no hay inscriptos', async () => {
     listarTalleresDisponibles.mockResolvedValue(talleres);
     obtenerInscriptos.mockResolvedValue({ tallerId: 'taller-1', lugaresDisponibles: 2, inscriptos: [] });
@@ -189,19 +225,35 @@ describe('App', () => {
     await screen.findByText('Cerámica');
     fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    expect(screen.getByRole('dialog', { name: 'Editar inscripción' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Augusta Ada King' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await waitFor(() => expect(actualizarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com', {
       nombre: 'Augusta Ada King', email: 'ada@example.com'
     }));
     expect(await screen.findByText('Augusta Ada King')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Editar inscripción' })).toBeNull();
+    expect(await screen.findByRole('status')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
-    expect(screen.getByText(/¿Confirmás la baja/u)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })).toBeTruthy();
+    expect(screen.getByText('¿Estás seguro de que deseas eliminar la inscripción de Augusta Ada King?')).toBeTruthy();
+    const accionesBaja = screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })
+      .querySelector('.modal-actions');
+    expect(accionesBaja.children[0].classList.contains('danger-button')).toBe(true);
+    expect(accionesBaja.children[1].classList.contains('secondary-button')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar', exact: true }));
+    expect(eliminarInscripcion).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Personas inscriptas' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Confirmar baja de inscripción' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Personas inscriptas' })).toBeTruthy();
     expect(eliminarInscripcion).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
+    expect(screen.getByRole('dialog', { name: 'Confirmar baja de inscripción' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
     await waitFor(() => expect(eliminarInscripcion).toHaveBeenCalledWith('taller-1', 'ada@example.com'));
     expect(await screen.findByText('Todavía no hay personas inscriptas en este taller.')).toBeTruthy();
@@ -232,9 +284,11 @@ describe('App', () => {
     await screen.findByText('Cerámica');
     fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Nombre conservado' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Ese email ya está registrado');
-    expect(screen.getByText('ada@example.com')).toBeTruthy();
+    expect(screen.getByLabelText('Nombre completo').value).toBe('Nombre conservado');
+    expect(screen.getByLabelText('Correo electrónico').value).toBe('ada@example.com');
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
