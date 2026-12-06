@@ -1,3 +1,15 @@
+Plan inicial de implementación – HU-01
+
+Historia de usuario: HU-01 – Consulta de talleres disponibles
+Herramienta: OpenAI Codex
+Documento: Plan de implementación inicial
+
+Este documento conserva la propuesta inicial de planificación presentada por Codex antes de comenzar la implementación de HU-01. Incluye el análisis, la arquitectura propuesta, la estructura de archivos, las dependencias, la estrategia de testing, el orden de trabajo, las decisiones técnicas pendientes de aprobación y los criterios de terminado.
+
+---
+
+Plan propuesto:
+
 **1. Análisis**
 
 HU-01 se resolverá con una consulta de solo lectura que obtenga los talleres con lugares disponibles y calcule los lugares restantes a partir de `cupo - cantidad de inscriptos`. Los talleres completos no se incluirán. Si no hay talleres disponibles, el endpoint responderá exitosamente con una lista vacía. Ante errores, usará el formato uniforme definido en `AGENTS.md`.
@@ -68,3 +80,7 @@ HU-01 estará implementada cuando el GET:
 - Tenga tests de integración para esos comportamientos y códigos HTTP, ejecutados y con resultados informados.
 
 No creé ni modifiqué archivos, no escribí código y no instalé dependencias. Quedo a la espera de tu aprobación del plan; las decisiones técnicas señaladas quedan pendientes de aprobación explícita.
+
+---
+
+Observación:La propuesta fue presentada antes de iniciar la implementación. En ese momento, Codex indicó que no había creado ni modificado archivos, escrito código ni instalado dependencias, y que esperaba la aprobación del plan para continuar.
