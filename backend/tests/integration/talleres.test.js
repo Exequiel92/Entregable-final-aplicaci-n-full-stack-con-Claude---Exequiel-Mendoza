@@ -9,11 +9,14 @@ import { createApp } from '../../src/application.js';
 let mongoServer;
 let app;
 let Taller;
-const frontendOrigin = 'https://talleres-frontend.vercel.app';
+const frontendOrigins = [
+  'https://sistema-inscripcion-talleres-fronte.vercel.app',
+  'https://sistema-inscripcion-talleres-frontend-55nb4jc36-exequiel9.vercel.app'
+];
 const originalFrontendOrigin = process.env.FRONTEND_ORIGIN;
 
 before(async () => {
-  process.env.FRONTEND_ORIGIN = frontendOrigin;
+  process.env.FRONTEND_ORIGIN = frontendOrigins.join(', ');
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   app = createApp(express);
@@ -35,17 +38,19 @@ after(async () => {
 });
 
 describe('CORS', () => {
-  it('permite el origen configurado y responde al preflight JSON', async () => {
-    const response = await request(app)
-      .options('/api/talleres')
-      .set('Origin', frontendOrigin)
-      .set('Access-Control-Request-Method', 'POST')
-      .set('Access-Control-Request-Headers', 'content-type');
+  it('permite ambos orígenes configurados y responde al preflight JSON', async () => {
+    for (const frontendOrigin of frontendOrigins) {
+      const response = await request(app)
+        .options('/api/talleres')
+        .set('Origin', frontendOrigin)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'content-type');
 
-    assert.equal(response.status, 204);
-    assert.equal(response.headers['access-control-allow-origin'], frontendOrigin);
-    assert.match(response.headers['access-control-allow-methods'], /POST/u);
-    assert.match(response.headers['access-control-allow-headers'], /content-type/iu);
+      assert.equal(response.status, 204);
+      assert.equal(response.headers['access-control-allow-origin'], frontendOrigin);
+      assert.match(response.headers['access-control-allow-methods'], /POST/u);
+      assert.match(response.headers['access-control-allow-headers'], /content-type/iu);
+    }
   });
 
   it('no habilita orígenes que no están configurados', async () => {
@@ -55,6 +60,35 @@ describe('CORS', () => {
 
     assert.equal(response.status, 200);
     assert.equal(response.headers['access-control-allow-origin'], undefined);
+  });
+
+  it('mantiene compatibilidad con una configuración de un solo origen', async () => {
+    const configuredOrigins = process.env.FRONTEND_ORIGIN;
+    process.env.FRONTEND_ORIGIN = frontendOrigins[0];
+
+    try {
+      const singleOriginApp = createApp(express);
+      const response = await request(singleOriginApp)
+        .options('/api/talleres')
+        .set('Origin', frontendOrigins[0])
+        .set('Access-Control-Request-Method', 'GET');
+
+      assert.equal(response.status, 204);
+      assert.equal(response.headers['access-control-allow-origin'], frontendOrigins[0]);
+    } finally {
+      process.env.FRONTEND_ORIGIN = configuredOrigins;
+    }
+  });
+
+  it('rechaza el comodín en la configuración', () => {
+    const configuredOrigins = process.env.FRONTEND_ORIGIN;
+    process.env.FRONTEND_ORIGIN = '*';
+
+    try {
+      assert.throws(() => createApp(express), /orígenes explícitos, no comodines/u);
+    } finally {
+      process.env.FRONTEND_ORIGIN = configuredOrigins;
+    }
   });
 });
 

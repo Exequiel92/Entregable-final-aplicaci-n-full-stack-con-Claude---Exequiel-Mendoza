@@ -5,11 +5,20 @@ import { errorHandler } from './middlewares/errorHandler.js';
 
 export function createApp(express) {
   const app = express();
-  const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim();
+  const allowedFrontendOrigins = new Set(
+    (process.env.FRONTEND_ORIGIN || '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  );
+
+  if (allowedFrontendOrigins.has('*')) {
+    throw new Error('FRONTEND_ORIGIN debe contener orígenes explícitos, no comodines');
+  }
 
   app.use(cors({
     origin: (origin, callback) => {
-      callback(null, Boolean(origin && frontendOrigin && origin === frontendOrigin));
+      callback(null, Boolean(origin && allowedFrontendOrigins.has(origin)));
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type']

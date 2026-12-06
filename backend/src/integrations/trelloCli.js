@@ -1,10 +1,10 @@
 import { TrelloSyncError } from '../services/trelloTaskSyncService.js';
 
-const SUPPORTED_ACTIONS = new Set(['show', 'start', 'finish', 'block', 'reopen']);
+const SUPPORTED_ACTIONS = new Set(['show', 'start', 'finish', 'complete', 'block', 'unblock', 'reopen']);
 
 export function parseTrelloCommand(args) {
   if (!Array.isArray(args) || args.length < 2 || args.length > 3) {
-    throw new TrelloSyncError('Usage: trello <show|start|finish|block|reopen> <HU-XX|TASK-XX> [--tests-passed]');
+    throw new TrelloSyncError('Usage: trello <show|start|finish|complete|block|unblock|reopen> <HU-XX|TASK-XX> [--tests-passed]');
   }
 
   const [action, rawCode, flag] = args;
@@ -12,14 +12,18 @@ export function parseTrelloCommand(args) {
   if (typeof rawCode !== 'string' || !/^(?:HU|TASK)-\d{2}$/iu.test(rawCode)) {
     throw new TrelloSyncError('Task code must use the exact HU-XX or TASK-XX format');
   }
-  if (action === 'finish' && flag !== '--tests-passed') {
-    throw new TrelloSyncError('finish requires --tests-passed after the task code');
+  if (['finish', 'complete'].includes(action) && flag !== '--tests-passed') {
+    throw new TrelloSyncError(`${action} requires --tests-passed after the task code`);
   }
-  if (action !== 'finish' && flag !== undefined) {
+  if (!['finish', 'complete'].includes(action) && flag !== undefined) {
     throw new TrelloSyncError('Unexpected command argument');
   }
 
-  return { action, code: rawCode.toUpperCase(), testsPassed: action === 'finish' };
+  return {
+    action,
+    code: rawCode.toUpperCase(),
+    testsPassed: ['finish', 'complete'].includes(action)
+  };
 }
 
 export function validateTrelloEnvironment(env) {

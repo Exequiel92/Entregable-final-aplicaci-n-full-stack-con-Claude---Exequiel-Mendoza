@@ -83,6 +83,37 @@ describe('Trello task sync service', () => {
     assert.equal(result.verified, true);
   });
 
+  it('desbloquea una tarjeta de Bloqueadas a En desarrollo y verifica el estado', async () => {
+    const { service, calls } = setup({ code: 'TASK-40', listId: 'blocked' });
+
+    const result = await service.syncTask({ action: 'unblock', code: 'TASK-40' });
+
+    assert.equal(result.from, 'Bloqueadas');
+    assert.equal(result.to, 'En desarrollo');
+    assert.equal(result.verified, true);
+    assert.deepEqual(calls.moves, [{ id: 'card-1', target: 'development' }]);
+  });
+
+  it('solo permite desbloquear tarjetas desde Bloqueadas', async (t) => {
+    for (const listId of ['backlog', 'review', 'testing', 'completed']) {
+      await t.test(listId, async () => {
+        const { service, calls } = setup({ code: 'TASK-40', listId });
+
+        await assert.rejects(service.syncTask({ action: 'unblock', code: 'TASK-40' }), /transition|state/i);
+        assert.deepEqual(calls.moves, []);
+      });
+    }
+  });
+
+  it('es idempotente al desbloquear una tarjeta que ya está en En desarrollo', async () => {
+    const { service, calls } = setup({ code: 'TASK-40', listId: 'development' });
+
+    const result = await service.syncTask({ action: 'unblock', code: 'TASK-40' });
+
+    assert.equal(result.changed, false);
+    assert.deepEqual(calls.moves, []);
+  });
+
   it('reabre una tarjeta de En revisión en Backlog y verifica el estado', async () => {
     const { service, calls } = setup({ listId: 'review' });
 
@@ -194,6 +225,41 @@ describe('Trello task sync service', () => {
 
     assert.equal(result.to, 'En revisión');
     assert.deepEqual(calls.moves, [{ id: 'card-1', target: 'review' }]);
+  });
+
+  it('solo permite completar desde En revisión y requiere tests aprobados', async () => {
+    const withoutApproval = setup({ listId: 'review' });
+    await assert.rejects(
+      withoutApproval.service.syncTask({ action: 'complete', code: 'TASK-01' }),
+      /tests-passed|tests.*pass/i
+    );
+    assert.deepEqual(withoutApproval.calls.moves, []);
+
+    const { service, calls } = setup({ listId: 'review' });
+    const result = await service.syncTask({
+      action: 'complete',
+      code: 'TASK-01',
+      testsPassed: true
+    });
+
+    assert.equal(result.from, 'En revisión');
+    assert.equal(result.to, 'Completadas');
+    assert.equal(result.verified, true);
+    assert.deepEqual(calls.moves, [{ id: 'card-1', target: 'completed' }]);
+  });
+
+  it('no permite completar desde estados anteriores ni desde En testing', async (t) => {
+    for (const listId of ['backlog', 'development', 'testing', 'blocked']) {
+      await t.test(listId, async () => {
+        const { service, calls } = setup({ listId });
+
+        await assert.rejects(
+          service.syncTask({ action: 'complete', code: 'TASK-01', testsPassed: true }),
+          /transition|state/i
+        );
+        assert.deepEqual(calls.moves, []);
+      });
+    }
   });
 
   it('permite bloquear desde Backlog, En desarrollo y En revisión', async (t) => {

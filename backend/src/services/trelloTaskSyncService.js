@@ -10,7 +10,9 @@ const STATUS_NAMES = [
 const TRANSITIONS = {
   start: { from: ['Backlog'], to: 'En desarrollo' },
   finish: { from: ['En desarrollo'], to: 'En revisión' },
+  complete: { from: ['En revisión'], to: 'Completadas' },
   block: { from: ['Backlog', 'En desarrollo', 'En revisión'], to: 'Bloqueadas' },
+  unblock: { from: ['Bloqueadas'], to: 'En desarrollo' },
   reopen: { from: ['En revisión'], to: 'Backlog' }
 };
 
@@ -118,8 +120,8 @@ export function createTrelloTaskSyncService({ client, boardId = client?.boardId 
     async syncTask({ action, code, testsPassed = false }) {
       const transition = TRANSITIONS[action];
       if (!transition) throw new TrelloSyncError('Unsupported Trello task transition');
-      if (action === 'finish' && testsPassed !== true) {
-        throw new TrelloSyncError('The finish transition requires the --tests-passed confirmation');
+      if (['finish', 'complete'].includes(action) && testsPassed !== true) {
+        throw new TrelloSyncError(`The ${action} transition requires the --tests-passed confirmation`);
       }
 
       const { code: canonicalCode, card, lists, canonicalBoardId } = await loadTask(code);

@@ -7,7 +7,7 @@ import { parseTrelloCommand, validateTrelloEnvironment } from '../../src/integra
 import { runTrelloCommand } from '../../scripts/syncTrelloTask.js';
 
 describe('Trello CLI command parser', () => {
-  it('acepta start y block con códigos HU o TASK', () => {
+  it('acepta start, block y unblock con códigos HU o TASK', () => {
     assert.deepEqual(parseTrelloCommand(['reopen', 'TASK-09']), {
       action: 'reopen', code: 'TASK-09', testsPassed: false
     });
@@ -16,6 +16,9 @@ describe('Trello CLI command parser', () => {
     });
     assert.deepEqual(parseTrelloCommand(['block', 'HU-02']), {
       action: 'block', code: 'HU-02', testsPassed: false
+    });
+    assert.deepEqual(parseTrelloCommand(['unblock', 'TASK-40']), {
+      action: 'unblock', code: 'TASK-40', testsPassed: false
     });
     assert.deepEqual(parseTrelloCommand(['show', 'HU-01']), {
       action: 'show', code: 'HU-01', testsPassed: false
@@ -26,6 +29,13 @@ describe('Trello CLI command parser', () => {
     assert.throws(() => parseTrelloCommand(['finish', 'TASK-09']), /--tests-passed/);
     assert.deepEqual(parseTrelloCommand(['finish', 'TASK-09', '--tests-passed']), {
       action: 'finish', code: 'TASK-09', testsPassed: true
+    });
+  });
+
+  it('exige --tests-passed para complete', () => {
+    assert.throws(() => parseTrelloCommand(['complete', 'TASK-09']), /--tests-passed/);
+    assert.deepEqual(parseTrelloCommand(['complete', 'TASK-09', '--tests-passed']), {
+      action: 'complete', code: 'TASK-09', testsPassed: true
     });
   });
 
