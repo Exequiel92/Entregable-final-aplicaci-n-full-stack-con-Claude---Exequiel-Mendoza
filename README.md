@@ -25,6 +25,8 @@ El objetivo del proyecto es desarrollar una aplicación que permita gestionar la
 - Consultar las personas inscriptas en cada taller.
 - Editar los datos de una inscripción.
 - Dar de baja una inscripción.
+- Eliminar uno o varios talleres con confirmación.
+- Validar que los nombres de talleres no se repitan y que sus fechas estén dentro del rango permitido.
 - Gestionar correctamente los registros de inscripciones existentes.
 
 ## Tecnologías utilizadas
@@ -168,6 +170,8 @@ npm run seed
 
 Antes de ejecutarlo, verificar que `MONGODB_URI` apunte a una base de datos local o de desarrollo y no a una base de producción.
 
+Para una base ya existente, el índice de nombres normalizados requiere una migración previa. El comando `npm run migrate:workshop-names` comprueba nombres duplicados, completa el campo interno y crea el índice único. No lo ejecutes sobre producción sin una auditoría de lectura, respaldo y autorización explícita; la migración se detiene antes de escribir si encuentra nombres duplicados.
+
 ### 3. Configurar el frontend
 
 Abrir una segunda terminal e ingresar a la carpeta del frontend:
@@ -262,6 +266,8 @@ Las pruebas contemplan, entre otros aspectos:
 
 - Consulta de talleres disponibles.
 - Creación de talleres.
+- Detección concurrente de talleres con nombres duplicados y validación de fechas.
+- Eliminación transaccional de talleres individuales o múltiples.
 - Inscripción de personas.
 - Validación de cupos.
 - Prevención de inscripciones duplicadas.
@@ -343,3 +349,19 @@ El acceso al tablero se encuentra documentado en `docs/tableroTrello.md`.
 El código fuente, las pruebas y la documentación del proyecto se encuentran disponibles en GitHub:
 
 [GitHub – Sistema de Inscripción a Talleres](https://github.com/Exequiel92/Entregable-final-aplicaci-n-full-stack-con-Claude---Exequiel-Mendoza)
+
+## Autenticación y autorización
+
+El sistema no implementa mecanismos de autenticación ni autorización, ya que estos no forman parte de los requisitos establecidos para el proyecto.
+
+Por lo tanto, la aplicación es de acceso público y no contempla usuarios, inicio de sesión, roles ni permisos diferenciados.
+
+Cualquier persona que acceda al sistema puede utilizar las funcionalidades disponibles, incluyendo:
+
+- Consultar los talleres.
+- Crear nuevos talleres.
+- Inscribir y dar de baja participantes.
+- Gestionar los talleres.
+- Eliminar talleres.
+
+Esta decisión responde al alcance académico definido para el trabajo integrador y no implica que el sistema esté preparado para un entorno de producción que requiera controles de acceso.
