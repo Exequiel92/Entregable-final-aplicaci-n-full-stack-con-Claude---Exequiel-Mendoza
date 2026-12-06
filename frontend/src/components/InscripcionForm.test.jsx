@@ -81,4 +81,34 @@ describe('InscripcionForm', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('El taller no tiene lugares disponibles');
   });
+
+  it('muestra el error de inscripción duplicada y conserva el formulario editable', async () => {
+    inscribirEnTaller.mockRejectedValue(
+      new Error('Este correo electrónico ya está inscripto en el taller')
+    );
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Pérez' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+      target: { value: 'ana@example.com' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
+
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('Este correo electrónico ya está inscripto en el taller');
+    expect(screen.getByLabelText('Nombre completo').value).toBe('Ana Pérez');
+    expect(screen.getByLabelText('Correo electrónico').value).toBe('ana@example.com');
+    expect(screen.getByRole('button', { name: 'Confirmar inscripción' }).disabled).toBe(false);
+  });
+
+  it('muestra claramente cuando el taller ya no existe', async () => {
+    inscribirEnTaller.mockRejectedValue(new Error('El taller no existe'));
+    render(<InscripcionForm {...propiedades} />);
+    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Pérez' } });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+      target: { value: 'ana@example.com' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar inscripción' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('El taller no existe');
+  });
 });

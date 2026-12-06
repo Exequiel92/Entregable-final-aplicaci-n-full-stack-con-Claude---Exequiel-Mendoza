@@ -12,7 +12,7 @@ function emailNormalizadoRegex(email) {
 
 function normalizarPersonaInscripta(inscripto) {
   return {
-    _id: inscripto._id.toString(),
+    _id: inscripto._id?.toString() ?? null,
     nombre: typeof inscripto.nombre === 'string' ? inscripto.nombre.trim() : '',
     email: typeof inscripto.email === 'string' ? inscripto.email.trim().toLowerCase() : ''
   };

@@ -203,6 +203,34 @@ describe('App', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('muestra inscripciones heredadas sin ID como solo lectura', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    obtenerInscriptos.mockResolvedValue({
+      tallerId: 'taller-1',
+      lugaresDisponibles: 1,
+      inscriptos: [
+        { _id: null, nombre: 'Ada Lovelace', email: 'ada@example.com' },
+        { _id: 'inscription-2', nombre: 'Grace Hopper', email: 'grace@example.com' }
+      ]
+    });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver inscriptos' })[0]);
+    await screen.findByText('ada@example.com');
+
+    const filaHeredada = screen.getByText('Ada Lovelace').closest('tr');
+    expect(within(filaHeredada).getByText('Sin identificador (solo lectura)')).toBeTruthy();
+    expect(within(filaHeredada).getByRole('button', { name: 'Editar' }).disabled).toBe(true);
+    expect(within(filaHeredada).getByRole('button', { name: 'Eliminar inscripción' }).disabled).toBe(true);
+
+    const filaIdentificada = screen.getByText('Grace Hopper').closest('tr');
+    expect(within(filaIdentificada).getByRole('button', { name: 'Editar' }).disabled).toBe(false);
+    expect(within(filaIdentificada).getByRole('button', { name: 'Eliminar inscripción' }).disabled).toBe(false);
+    expect(actualizarInscripcion).not.toHaveBeenCalled();
+    expect(eliminarInscripcion).not.toHaveBeenCalled();
+  });
+
   it('abre la edición en un modal separado con los datos precargados y permite cancelarla', async () => {
     listarTalleresDisponibles.mockResolvedValue(talleres);
     obtenerInscriptos.mockResolvedValue({
@@ -323,7 +351,7 @@ describe('App', () => {
       inscriptos: [{ _id: 'inscription-1', nombre: 'Ada Lovelace', email: 'ada@example.com' }]
     });
     actualizarInscripcion.mockRejectedValue(new Error('Ese email ya está registrado en el taller.'));
-    eliminarInscripcion.mockRejectedValue(new Error('No se pudo completar la baja.'));
+    eliminarInscripcion.mockRejectedValue(new Error('La persona no está inscripta en este taller'));
     render(<App />);
 
     await screen.findByText('Cerámica');
@@ -337,7 +365,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo completar la baja');
+    expect((await screen.findByRole('alert')).textContent)
+      .toContain('La persona no está inscripta en este taller');
     expect(screen.getByText('ada@example.com')).toBeTruthy();
   });
 });

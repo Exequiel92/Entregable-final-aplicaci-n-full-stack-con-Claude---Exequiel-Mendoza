@@ -36,6 +36,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
   }, [cargarInscriptos]);
 
   function comenzarEdicion(inscripto) {
+    if (!inscripto._id) return;
     setMensaje('');
     setErrorAccion('');
     setBaja(null);
@@ -48,6 +49,11 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
 
   async function guardarEdicion(event) {
     event.preventDefault();
+    if (!edicion?.inscripcionId) {
+      setErrorAccion('No se puede editar esta inscripción porque no tiene identificador.');
+      return;
+    }
+
     const persona = {
       nombre: edicion.nombre.replace(/\s+/gu, ' ').trim(),
       email: edicion.email.trim().toLowerCase()
@@ -73,6 +79,11 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
   }
 
   async function confirmarBaja() {
+    if (!baja?._id) {
+      setErrorAccion('No se puede dar de baja esta inscripción porque no tiene identificador.');
+      return;
+    }
+
     setGuardando(true);
     setErrorAccion('');
     try {
@@ -126,9 +137,13 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
                 </tr>
               </thead>
               <tbody>
-                {inscriptos.map((inscripto) => (
-                  <tr key={inscripto._id}>
-                    <td><code className="registration-id">{inscripto._id}</code></td>
+                {inscriptos.map((inscripto, index) => (
+                  <tr key={inscripto._id || `${taller._id}-legacy-${index}`}>
+                    <td>
+                      {inscripto._id
+                        ? <code className="registration-id">{inscripto._id}</code>
+                        : <span className="registration-id">Sin identificador (solo lectura)</span>}
+                    </td>
                     <td>{inscripto.nombre}</td>
                     <td>{inscripto.email}</td>
                     <td className="row-actions">
@@ -136,7 +151,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
                         className="table-action edit-action"
                         type="button"
                         onClick={() => comenzarEdicion(inscripto)}
-                        disabled={guardando}
+                        disabled={guardando || !inscripto._id}
                       >
                         Editar
                       </button>
@@ -148,7 +163,7 @@ export function InscripcionesModal({ taller, onClose, onChanged }) {
                           setEdicion(null);
                           setBaja(inscripto);
                         }}
-                        disabled={guardando}
+                        disabled={guardando || !inscripto._id}
                       >
                         Eliminar inscripción
                       </button>

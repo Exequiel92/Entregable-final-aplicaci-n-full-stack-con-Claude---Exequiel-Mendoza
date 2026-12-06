@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import { createApp } from '../../src/application.js';
+import { migrateRegistrationIds } from '../../src/utils/migrateRegistrationIds.js';
 
 const tallerId = '65a000000000000000000001';
 const otroTallerId = '65a000000000000000000002';
@@ -321,6 +322,73 @@ describe('Gestión de inscriptos', () => {
     assert.equal(almacenado.inscriptos[1].apellido, 'Hopper');
   });
 
+  it('conserva y permite gestionar inscripciones heredadas después de asignarles IDs', async () => {
+    const idExistente = new mongoose.Types.ObjectId();
+    const tallerObjectId = new mongoose.Types.ObjectId(tallerId);
+    await Taller.collection.insertOne({
+      _id: tallerObjectId,
+      nombre: 'Cerámica',
+      descripcion: 'Taller de cerámica.',
+      cupo: 4,
+      inscriptos: [
+        { nombre: 'Ada Lovelace', email: 'ADA@example.com' },
+        { _id: idExistente, nombre: 'Grace Hopper', email: 'grace@example.com' }
+      ],
+      fechaInicio: new Date('2027-03-15T12:00:00.000Z')
+    });
+
+    const inicial = await request(app).get(rutaInscripcion());
+    assert.equal(inicial.status, 200);
+    assert.deepEqual(inicial.body.data.inscriptos, [
+      { _id: null, nombre: 'Ada Lovelace', email: 'ada@example.com' },
+      { _id: idExistente.toString(), nombre: 'Grace Hopper', email: 'grace@example.com' }
+    ]);
+
+    const edicionSinId = await request(app)
+      .put(`${rutaInscripcion()}/undefined`)
+      .send({ nombre: 'Ada', email: 'ada@example.com' });
+    const bajaSinId = await request(app)
+      .delete(`${rutaInscripcion()}/undefined`);
+    assert.equal(edicionSinId.status, 400);
+    assert.equal(edicionSinId.body.error.code, 'INVALID_INSCRIPTION_ID');
+    assert.equal(bajaSinId.status, 400);
+    assert.equal(bajaSinId.body.error.code, 'INVALID_INSCRIPTION_ID');
+
+    const antesDeMigrar = await Taller.collection.findOne({ _id: tallerObjectId });
+    assert.equal(antesDeMigrar.inscriptos[0]._id, undefined);
+    assert.equal(antesDeMigrar.inscriptos[0].nombre, 'Ada Lovelace');
+    assert.equal(antesDeMigrar.inscriptos[0].email, 'ADA@example.com');
+
+    assert.deepEqual(await migrateRegistrationIds(Taller.collection), {
+      documentsUpdated: 1,
+      registrationsUpdated: 1
+    });
+    const migrado = await Taller.collection.findOne({ _id: tallerObjectId });
+    const idAsignado = migrado.inscriptos[0]._id.toString();
+    assert.ok(migrado.inscriptos[0]._id instanceof mongoose.Types.ObjectId);
+    assert.equal(migrado.inscriptos[1]._id.toString(), idExistente.toString());
+    assert.equal(migrado.inscriptos[0].nombre, 'Ada Lovelace');
+    assert.equal(migrado.inscriptos[0].email, 'ADA@example.com');
+    assert.deepEqual(await migrateRegistrationIds(Taller.collection), {
+      documentsUpdated: 0,
+      registrationsUpdated: 0
+    });
+
+    const edicion = await request(app)
+      .put(`${rutaInscripcion()}/${idAsignado}`)
+      .send({ nombre: 'Ada Byron', email: 'ada@example.com' });
+    assert.equal(edicion.status, 200);
+
+    const baja = await request(app)
+      .delete(`${rutaInscripcion()}/${idAsignado}`);
+    assert.equal(baja.status, 200);
+
+    const final = await Taller.collection.findOne({ _id: tallerObjectId });
+    assert.deepEqual(final.inscriptos, [
+      { _id: idExistente, nombre: 'Grace Hopper', email: 'grace@example.com' }
+    ]);
+  });
+
   it('calcula inscriptos y disponibilidad con los datos reales tras inscribir y dar de baja', async () => {
     await crearTaller({
       cupo: 4,
@@ -396,6 +464,30 @@ describe('Gestión de inscriptos', () => {
     assert.equal(response.body.error.code, 'DUPLICATE_INSCRIPTION');
     const { inscriptos } = await Taller.findById(tallerId).lean();
     assert.equal(inscriptos[0].email, 'ana@example.com');
+  });
+
+  it('no permite emails duplicados ante ediciones concurrentes', async () => {
+    const taller = await crearTaller({ inscriptos: [
+      { nombre: 'Ana Pérez', email: 'ana@example.com' },
+      { nombre: 'Luis Díaz', email: 'luis@example.com' }
+    ] });
+    const [primera, segunda] = taller.inscriptos.map(({ _id }) => _id.toString());
+
+    const respuestas = await Promise.all([
+      request(app)
+        .put(`${rutaInscripcion()}/${primera}`)
+        .send({ nombre: 'Ana Pérez', email: 'compartido@example.com' }),
+      request(app)
+        .put(`${rutaInscripcion()}/${segunda}`)
+        .send({ nombre: 'Luis Díaz', email: 'COMPARTIDO@example.com' })
+    ]);
+
+    assert.deepEqual(respuestas.map(({ status }) => status).sort(), [200, 409]);
+    assert.equal(
+      (await Taller.findById(tallerId).lean()).inscriptos
+        .filter(({ email }) => email === 'compartido@example.com').length,
+      1
+    );
   });
 
   it('responde 404 al editar una inscripción inexistente', async () => {
