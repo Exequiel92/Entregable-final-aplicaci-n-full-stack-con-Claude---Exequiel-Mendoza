@@ -1,12 +1,15 @@
 import {
   actualizarInscripcion,
   crearTaller as crearTallerEnServicio,
+  eliminarTalleres as eliminarTalleresEnServicio,
   eliminarInscripcion,
   obtenerInscriptos,
+  obtenerTalleresParaGestion,
   obtenerTalleresDisponibles,
   registrarInscripcion
 } from '../services/tallerService.js';
 import { ApiError } from '../utils/ApiError.js';
+import { parsearFechaInicio } from '../utils/fechaTaller.js';
 
 function validarIdTaller(id) {
   if (!/^[a-f\d]{24}$/iu.test(id)) {
@@ -24,24 +27,6 @@ function normalizarCampo(valor) {
   return typeof valor === 'string' ? valor.replace(/\s+/gu, ' ').trim() : '';
 }
 
-function parsearFechaInicio(valor) {
-  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/u.test(valor)) {
-    return null;
-  }
-
-  const fechaCalendario = valor.slice(0, 10);
-  const inicioDelDia = new Date(`${fechaCalendario}T00:00:00.000Z`);
-  if (
-    Number.isNaN(inicioDelDia.getTime())
-    || inicioDelDia.toISOString().slice(0, 10) !== fechaCalendario
-  ) {
-    return null;
-  }
-
-  const fecha = new Date(valor);
-  return Number.isNaN(fecha.getTime()) ? null : fecha;
-}
-
 function obtenerEmail(body) {
   const email = normalizarCampo(body.email).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
@@ -57,6 +42,19 @@ export async function listarTalleresDisponibles(_req, res, next) {
       success: true,
       data: talleres,
       message: 'Talleres disponibles obtenidos correctamente'
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listarTalleresParaGestion(_req, res, next) {
+  try {
+    const talleres = await obtenerTalleresParaGestion();
+    res.status(200).json({
+      success: true,
+      data: talleres,
+      message: 'Talleres obtenidos correctamente'
     });
   } catch (error) {
     next(error);
@@ -88,7 +86,7 @@ export async function crearTaller(req, res, next) {
       errores.push('El cupo debe ser un número entero positivo.');
     }
     if (!fechaInicio) {
-      errores.push('La fecha de inicio debe ser una fecha ISO válida.');
+      errores.push('La fecha de inicio debe ser válida entre hoy y los próximos cinco años.');
     }
     if (errores.length > 0) {
       throw new ApiError(400, 'VALIDATION_ERROR', errores.join(' '));
@@ -101,6 +99,37 @@ export async function crearTaller(req, res, next) {
       fechaInicio
     });
     res.status(201).json({ success: true, data, message: 'Taller creado correctamente' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function eliminarTalleres(req, res, next) {
+  try {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const ids = body.ids;
+    if (
+      Object.keys(body).some((campo) => campo !== 'ids')
+      || !Array.isArray(ids)
+      || ids.length === 0
+      || ids.some((id) => typeof id !== 'string' || !/^[a-f\d]{24}$/iu.test(id))
+      || new Set(ids.map((id) => id.toLowerCase())).size !== ids.length
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_WORKSHOP_IDS',
+        'Ingresá una lista no vacía de identificadores válidos y sin duplicados'
+      );
+    }
+
+    const data = await eliminarTalleresEnServicio(ids);
+    res.status(200).json({
+      success: true,
+      data,
+      message: 'Talleres eliminados correctamente'
+    });
   } catch (error) {
     next(error);
   }

@@ -1,4 +1,5 @@
 import Taller from '../models/Taller.js';
+import { normalizarNombreTaller } from './nombreTaller.js';
 
 export const talleresIniciales = [
   {
@@ -25,7 +26,13 @@ export async function seedTalleres(model = Taller) {
   return model.bulkWrite(talleresIniciales.map((taller) => ({
     updateOne: {
       filter: { nombre: taller.nombre, fechaInicio: taller.fechaInicio },
-      update: { $setOnInsert: { ...taller, inscriptos: [] } },
+      update: {
+        $setOnInsert: {
+          ...taller,
+          nombreNormalizado: normalizarNombreTaller(taller.nombre),
+          inscriptos: []
+        }
+      },
       upsert: true
     }
   })));

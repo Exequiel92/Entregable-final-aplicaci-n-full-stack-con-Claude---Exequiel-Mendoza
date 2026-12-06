@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Taller from '../models/Taller.js';
 import { ApiError } from '../utils/ApiError.js';
+import { normalizarNombreTaller } from '../utils/nombreTaller.js';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -55,14 +56,77 @@ export async function obtenerTalleresDisponibles() {
   ]);
 }
 
+export async function obtenerTalleresParaGestion() {
+  return Taller.aggregate([
+    {
+      $addFields: {
+        cantidadInscriptos: {
+          $size: { $ifNull: ['$inscriptos', []] }
+        },
+        lugaresDisponibles: {
+          $max: [
+            0,
+            { $subtract: ['$cupo', { $size: { $ifNull: ['$inscriptos', []] } }] }
+          ]
+        }
+      }
+    },
+    {
+      $project: {
+        _id: 1,
+        nombre: 1,
+        descripcion: 1,
+        cupo: 1,
+        fechaInicio: 1,
+        cantidadInscriptos: 1,
+        lugaresDisponibles: 1
+      }
+    },
+    { $sort: { nombre: 1, _id: 1 } }
+  ]);
+}
+
 export async function crearTaller(datos) {
-  const taller = await Taller.create({
-    nombre: datos.nombre,
-    descripcion: datos.descripcion,
-    cupo: datos.cupo,
-    fechaInicio: datos.fechaInicio,
-    inscriptos: []
+  const nombre = datos.nombre.replace(/\s+/gu, ' ').trim();
+  const nombreNormalizado = normalizarNombreTaller(nombre);
+  const nombreRegex = nombreNormalizado
+    .split(' ')
+    .map(escapeRegex)
+    .join('\\s+');
+  const tallerExistente = await Taller.exists({
+    $or: [
+      { nombreNormalizado },
+      { nombre: { $regex: `^\\s*${nombreRegex}\\s*$`, $options: 'i' } }
+    ]
   });
+  if (tallerExistente) {
+    throw new ApiError(
+      409,
+      'DUPLICATE_WORKSHOP_NAME',
+      'Ya existe un taller con ese nombre'
+    );
+  }
+
+  let taller;
+  try {
+    taller = await Taller.create({
+      nombre,
+      nombreNormalizado,
+      descripcion: datos.descripcion,
+      cupo: datos.cupo,
+      fechaInicio: datos.fechaInicio,
+      inscriptos: []
+    });
+  } catch (error) {
+    if (error?.code === 11000 && error.keyPattern?.nombreNormalizado) {
+      throw new ApiError(
+        409,
+        'DUPLICATE_WORKSHOP_NAME',
+        'Ya existe un taller con ese nombre'
+      );
+    }
+    throw error;
+  }
 
   return {
     _id: taller._id.toString(),
@@ -73,6 +137,36 @@ export async function crearTaller(datos) {
     cantidadInscriptos: 0,
     lugaresDisponibles: taller.cupo
   };
+}
+
+export async function eliminarTalleres(tallerIds) {
+  const session = await mongoose.startSession();
+  let resultado;
+  try {
+    await session.withTransaction(async () => {
+      const talleresExistentes = await Taller.find({ _id: { $in: tallerIds } })
+        .select('_id')
+        .session(session)
+        .lean();
+      if (talleresExistentes.length !== tallerIds.length) {
+        throw new ApiError(404, 'WORKSHOP_NOT_FOUND', 'Uno o más talleres ya no existen');
+      }
+
+      const eliminacion = await Taller.deleteMany({ _id: { $in: tallerIds } }).session(session);
+      if (eliminacion.deletedCount !== tallerIds.length) {
+        throw new ApiError(404, 'WORKSHOP_NOT_FOUND', 'Uno o más talleres ya no existen');
+      }
+
+      resultado = {
+        deletedCount: eliminacion.deletedCount,
+        deletedIds: tallerIds.map((id) => id.toString())
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return resultado;
 }
 
 export async function registrarInscripcion(tallerId, persona) {
