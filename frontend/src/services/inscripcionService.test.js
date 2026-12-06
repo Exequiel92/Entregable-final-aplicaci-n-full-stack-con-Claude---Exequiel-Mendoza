@@ -3,8 +3,10 @@ import {
   ApiRequestError,
   actualizarInscripcion,
   crearTaller,
+  eliminarTalleres,
   eliminarInscripcion,
   inscribirEnTaller,
+  listarTalleresParaGestion,
   listarTalleresDisponibles,
   obtenerInscriptos
 } from './inscripcionService.js';
@@ -120,6 +122,52 @@ describe('listarTalleresDisponibles', () => {
     }));
 
     await expect(listarTalleresDisponibles()).rejects.toThrow('No se pudieron cargar los talleres');
+  });
+});
+
+describe('gestión de talleres', () => {
+  it('consulta el catálogo completo para gestionar talleres', async () => {
+    const talleres = [{ _id: 'taller-1', nombre: 'Completo', lugaresDisponibles: 0 }];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: talleres })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listarTalleresParaGestion()).resolves.toEqual(talleres);
+    expect(fetchMock).toHaveBeenCalledWith('/api/talleres/gestion', undefined);
+  });
+
+  it('envía los IDs seleccionados en un DELETE y devuelve el resultado', async () => {
+    const data = { deletedCount: 2, deletedIds: ['taller-1', 'taller-2'] };
+    const respuesta = { success: true, data, message: 'Talleres eliminados correctamente' };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => respuesta });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(eliminarTalleres(data.deletedIds)).resolves.toEqual(respuesta);
+    expect(fetchMock).toHaveBeenCalledWith('/api/talleres', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: data.deletedIds })
+    });
+  });
+
+  it('propaga errores del endpoint de eliminación sin ocultarlos', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        success: false,
+        error: { code: 'WORKSHOP_NOT_FOUND', message: 'Uno o más talleres ya no existen' }
+      })
+    }));
+
+    await expect(eliminarTalleres(['taller-1'])).rejects.toMatchObject({
+      status: 404,
+      code: 'WORKSHOP_NOT_FOUND',
+      message: 'Uno o más talleres ya no existen'
+    });
   });
 });
 

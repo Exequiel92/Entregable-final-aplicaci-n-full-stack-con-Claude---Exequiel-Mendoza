@@ -70,6 +70,19 @@ input {
   padding: 8px 13px;
 }
 
+.delete-workshops-button {
+  min-height: 40px;
+  width: auto;
+  margin: 0;
+  padding: 8px 13px;
+  border: 1px solid #84251f;
+  background: #9d2c25;
+}
+
+.delete-workshops-button:hover {
+  background: #84251f;
+}
+
 .section-heading .eyebrow {
   margin-bottom: 5px;
 }
@@ -441,6 +454,51 @@ button.modal-close {
   margin: 0 0 20px;
   color: #43574b;
   line-height: 1.55;
+}
+
+.workshop-deletion-list {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.workshop-deletion-list li {
+  padding: 12px;
+  border: 1px solid #e1e4dc;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.workshop-deletion-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.workshop-deletion-list input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #315c47;
+}
+
+.workshop-deletion-list span,
+.workshop-deletion-list small {
+  display: block;
+}
+
+.workshop-deletion-list small {
+  margin-top: 4px;
+  color: #63796b;
+  font-size: 0.84rem;
+  font-weight: 400;
 }
 
 .danger-button {

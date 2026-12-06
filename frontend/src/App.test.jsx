@@ -1,12 +1,15 @@
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from './App.jsx';
+import { fechaCalendarioArgentina } from './utils/fechaTaller.js';
 import {
   actualizarInscripcion,
   crearTaller,
+  eliminarTalleres,
   eliminarInscripcion,
   inscribirEnTaller,
+  listarTalleresParaGestion,
   listarTalleresDisponibles,
   obtenerInscriptos
 } from './services/inscripcionService.js';
@@ -14,8 +17,10 @@ import {
 vi.mock('./services/inscripcionService.js', () => ({
   actualizarInscripcion: vi.fn(),
   crearTaller: vi.fn(),
+  eliminarTalleres: vi.fn(),
   eliminarInscripcion: vi.fn(),
   inscribirEnTaller: vi.fn(),
+  listarTalleresParaGestion: vi.fn(),
   listarTalleresDisponibles: vi.fn(),
   obtenerInscriptos: vi.fn()
 }));
@@ -47,15 +52,47 @@ const talleres = [
   }
 ];
 
+beforeEach(() => {
+  listarTalleresParaGestion.mockResolvedValue([]);
+});
+
 afterEach(() => cleanup());
 
 describe('App', () => {
+  it('abre la gestión de eliminación, confirma y actualiza la lista', async () => {
+    listarTalleresDisponibles
+      .mockResolvedValueOnce(talleres)
+      .mockResolvedValueOnce(talleres.slice(0, 2));
+    listarTalleresParaGestion.mockResolvedValue(talleres);
+    eliminarTalleres.mockResolvedValue({
+      success: true,
+      data: { deletedCount: 1, deletedIds: ['taller-3'] },
+      message: 'Talleres eliminados correctamente'
+    });
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar talleres' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminar talleres' });
+    fireEvent.click(within(dialog).getByLabelText('Seleccionar Danza'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar seleccionados (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+    await waitFor(() => expect(eliminarTalleres).toHaveBeenCalledWith(['taller-3']));
+    expect(await screen.findByText('Talleres eliminados correctamente')).toBeTruthy();
+    expect(await screen.findByText('Cerámica')).toBeTruthy();
+    expect(listarTalleresDisponibles).toHaveBeenCalledTimes(2);
+  });
+
   it('crea un taller desde el modal y actualiza el listado', async () => {
+    const fecha = new Date(`${fechaCalendarioArgentina()}T00:00:00.000Z`);
+    fecha.setUTCDate(fecha.getUTCDate() + 1);
+    const fechaInicio = fecha.toISOString().slice(0, 10);
     const tallerNuevo = {
       _id: 'taller-nuevo',
       nombre: 'Dibujo',
       descripcion: 'Técnicas iniciales.',
-      fechaInicio: '2027-06-01T12:00:00.000Z',
+      fechaInicio: `${fechaInicio}T00:00:00.000Z`,
       cantidadInscriptos: 0,
       lugaresDisponibles: 4
     };
@@ -76,14 +113,14 @@ describe('App', () => {
     fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Dibujo' } });
     fireEvent.change(within(dialog).getByLabelText('Descripción'), { target: { value: 'Técnicas iniciales.' } });
     fireEvent.change(within(dialog).getByLabelText('Cupo'), { target: { value: '4' } });
-    fireEvent.change(within(dialog).getByLabelText('Fecha de inicio'), { target: { value: '2027-06-01' } });
+    fireEvent.change(within(dialog).getByLabelText('Fecha de inicio'), { target: { value: fechaInicio } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crear taller' }));
 
     await waitFor(() => expect(crearTaller).toHaveBeenCalledWith({
       nombre: 'Dibujo',
       descripcion: 'Técnicas iniciales.',
       cupo: 4,
-      fechaInicio: '2027-06-01'
+      fechaInicio
     }));
     expect(await screen.findByText('Dibujo')).toBeTruthy();
     expect(await screen.findByText('Taller creado correctamente')).toBeTruthy();

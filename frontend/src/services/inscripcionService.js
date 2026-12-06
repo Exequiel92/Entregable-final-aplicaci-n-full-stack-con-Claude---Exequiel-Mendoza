@@ -32,7 +32,11 @@ export async function listarTalleresDisponibles() {
   return payload.data;
 }
 
-async function solicitarJson(url, opciones, mensajeGenerico) {
+async function solicitarJson(url, opciones, mensajeGenerico, validarData = (data) => (
+  Boolean(data)
+  && typeof data === 'object'
+  && !Array.isArray(data)
+)) {
   let response;
   try {
     response = await fetch(url, opciones);
@@ -74,11 +78,21 @@ async function solicitarJson(url, opciones, mensajeGenerico) {
     );
   }
 
-  if (!payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
+  if (!validarData(payload.data)) {
     throw new ApiRequestError('El servidor devolvió una respuesta con formato inesperado.', diagnostico);
   }
 
   return payload;
+}
+
+export async function listarTalleresParaGestion() {
+  const payload = await solicitarJson(
+    `${apiBaseUrl}/api/talleres/gestion`,
+    undefined,
+    'No se pudieron cargar los talleres para la gestión.',
+    Array.isArray
+  );
+  return payload.data;
 }
 
 export async function obtenerInscriptos(tallerId) {
@@ -99,6 +113,18 @@ export async function crearTaller(taller) {
       body: JSON.stringify(taller)
     },
     'No se pudo crear el taller.'
+  );
+}
+
+export async function eliminarTalleres(ids) {
+  return solicitarJson(
+    `${apiBaseUrl}/api/talleres`,
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    },
+    'No se pudieron eliminar los talleres.'
   );
 }
 
