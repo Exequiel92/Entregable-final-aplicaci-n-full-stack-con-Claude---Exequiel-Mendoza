@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import express from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { createApp } from '../../src/application.js';
 
 const tallerId = '65a000000000000000000001';
 const otroTallerId = '65a000000000000000000002';
@@ -13,7 +15,7 @@ let Taller;
 before(async () => {
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
-  ({ default: app } = await import('../../src/app.js'));
+  app = createApp(express);
   ({ default: Taller } = await import('../../src/models/Taller.js'));
 });
 

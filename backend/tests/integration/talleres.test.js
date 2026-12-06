@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import express from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { createApp } from '../../src/application.js';
 
 let mongoServer;
 let app;
 let Taller;
+const frontendOrigin = 'https://talleres-frontend.vercel.app';
+const originalFrontendOrigin = process.env.FRONTEND_ORIGIN;
 
 before(async () => {
+  process.env.FRONTEND_ORIGIN = frontendOrigin;
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
-  ({ default: app } = await import('../../src/app.js'));
+  app = createApp(express);
   ({ default: Taller } = await import('../../src/models/Taller.js'));
 });
 
@@ -22,6 +27,35 @@ beforeEach(async () => {
 after(async () => {
   await mongoose.disconnect();
   await mongoServer?.stop();
+  if (originalFrontendOrigin === undefined) {
+    delete process.env.FRONTEND_ORIGIN;
+  } else {
+    process.env.FRONTEND_ORIGIN = originalFrontendOrigin;
+  }
+});
+
+describe('CORS', () => {
+  it('permite el origen configurado y responde al preflight JSON', async () => {
+    const response = await request(app)
+      .options('/api/talleres')
+      .set('Origin', frontendOrigin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+
+    assert.equal(response.status, 204);
+    assert.equal(response.headers['access-control-allow-origin'], frontendOrigin);
+    assert.match(response.headers['access-control-allow-methods'], /POST/u);
+    assert.match(response.headers['access-control-allow-headers'], /content-type/iu);
+  });
+
+  it('no habilita orígenes que no están configurados', async () => {
+    const response = await request(app)
+      .get('/api/talleres')
+      .set('Origin', 'https://untrusted.example');
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['access-control-allow-origin'], undefined);
+  });
 });
 
 describe('GET /api/talleres', () => {
