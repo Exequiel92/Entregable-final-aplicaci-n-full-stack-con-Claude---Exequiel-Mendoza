@@ -12,8 +12,8 @@ Las decisiones sobre el alcance, las prioridades y el diseño de la aplicación 
 También fui responsable de revisar las propuestas de las herramientas y comprobar que las soluciones funcionaran correctamente.
 Uno de los problemas más importantes apareció al intentar crear un taller nuevo desde la interfaz.
 La aplicación mostraba el mensaje «El servidor devolvió una respuesta JSON inválida» y no permitía completar la operación.
-Detecté el problema mediante una prueba manual, al comprobar que el taller no se creaba ni aparecía en el listado.
-A partir de ese error fue necesario revisar la comunicación entre el frontend y el backend.
+La respuesta HTTP confirmó que el backend activo no había cargado la ruta POST: devolvía 404 HTML y permitía solo GET y HEAD.
+Se reinició el backend con las rutas actualizadas, se agregó una respuesta JSON para rutas inexistentes y se verificó la creación y el listado del taller.
 El prompt más útil fue el que solicitaba una auditoría integral del proyecto y contrastaba su estado con los requisitos de la consigna.
 Esto permitió identificar aspectos pendientes, ordenar las correcciones y evitar incorporar funcionalidades innecesarias.
 Si comenzara nuevamente, definiría los casos de prueba desde la planificación inicial y verificaría cada funcionalidad antes de avanzar.
