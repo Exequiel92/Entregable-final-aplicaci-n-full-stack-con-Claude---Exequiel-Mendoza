@@ -8,6 +8,7 @@
     "trello": "node --env-file-if-exists=.env scripts/syncTrelloTask.js",
     "seed": "node --env-file-if-exists=.env scripts/seedTalleres.js",
     "migrate:registration-ids": "node --env-file-if-exists=.env scripts/migrateRegistrationIds.js",
+    "migrate:workshop-names": "node --env-file-if-exists=.env scripts/migrateWorkshopNames.js",
     "test": "node --test"
   },
   "dependencies": {

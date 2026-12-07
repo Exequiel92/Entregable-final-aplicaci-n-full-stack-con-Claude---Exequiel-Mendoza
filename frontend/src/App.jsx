@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CrearTallerModal } from './components/CrearTallerModal.jsx';
+import { EliminarTallerModal } from './components/EliminarTallerModal.jsx';
 import { InscripcionForm } from './components/InscripcionForm.jsx';
 import { InscripcionesModal } from './components/InscripcionesModal.jsx';
 import { Modal } from './components/Modal.jsx';
@@ -20,6 +21,7 @@ export function App() {
   const [error, setError] = useState('');
   const [modalInscripcion, setModalInscripcion] = useState(null);
   const [modalCrearTaller, setModalCrearTaller] = useState(false);
+  const [modalEliminarTalleres, setModalEliminarTalleres] = useState(false);
   const [modalInscriptos, setModalInscriptos] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
 
@@ -51,6 +53,11 @@ export function App() {
     await cargarTalleres();
   }
 
+  async function manejarTalleresEliminados(respuesta) {
+    setMensajeExito(respuesta.message || 'Talleres eliminados correctamente.');
+    await cargarTalleres();
+  }
+
   return (
     <main className="page-shell">
       <section className="registration-card" aria-labelledby="page-title">
@@ -79,6 +86,16 @@ export function App() {
                 }}
               >
                 Crear taller
+              </button>
+              <button
+                className="delete-workshops-button"
+                type="button"
+                onClick={() => {
+                  setMensajeExito('');
+                  setModalEliminarTalleres(true);
+                }}
+              >
+                Eliminar talleres
               </button>
             </div>
           </div>
@@ -160,6 +177,12 @@ export function App() {
         <CrearTallerModal
           onClose={() => setModalCrearTaller(false)}
           onCreated={manejarTallerCreado}
+        />
+      )}
+      {modalEliminarTalleres && (
+        <EliminarTallerModal
+          onClose={() => setModalEliminarTalleres(false)}
+          onDeleted={manejarTalleresEliminados}
         />
       )}
       {modalInscriptos && (

@@ -10,7 +10,10 @@ if (!mongoUri) {
   throw new Error('La variable de entorno MONGODB_URI es obligatoria');
 }
 
-await mongoose.connect(mongoUri, { maxPoolSize: 5 });
+await mongoose.connect(mongoUri, {
+  maxPoolSize: 5,
+  autoIndex: process.env.NODE_ENV !== 'production'
+});
 app.listen(port, () => {
   console.log(`Servidor iniciado en el puerto ${port}`);
 });
