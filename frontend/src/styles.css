@@ -1,9 +1,24 @@
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #25342e;
-  background: #f5f2ec;
+  color: var(--text-primary);
+  background: var(--page-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+
+  --blue-france: #318ce7;
+  --blue-dark: #174a7e;
+  --blue-intermediate: #5da9e9;
+  --blue-light: #dceeff;
+  --page-background: #f2f7fc;
+  --surface: #ffffff;
+  --text-primary: #19324d;
+  --text-muted: #526a82;
+  --border-color: #c9dced;
+  --danger: #b42318;
+  --danger-hover: #8f1d16;
+  --danger-soft: #fcebea;
+  --success: #246b50;
+  --disabled-text: #71869a;
 }
 
 * {
@@ -31,15 +46,15 @@ input {
 .registration-card {
   width: min(100%, 900px);
   padding: clamp(24px, 6vw, 44px);
-  border: 1px solid #ded9cf;
+  border: 1px solid var(--border-color);
   border-radius: 20px;
-  background: #fffefa;
-  box-shadow: 0 18px 48px rgb(37 52 46 / 8%);
+  background: var(--surface);
+  box-shadow: 0 18px 48px rgb(23 74 126 / 10%);
 }
 
 .intro {
   margin: -16px 0 30px;
-  color: #63796b;
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
@@ -63,6 +78,31 @@ input {
   gap: 12px;
 }
 
+.workshop-search {
+  max-width: 520px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--blue-light);
+  border-radius: 12px;
+  background: rgb(220 238 255 / 38%);
+}
+
+.workshop-search label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--blue-dark);
+}
+
+.workshop-search input {
+  margin: 0;
+  border-color: var(--border-color);
+  background: var(--surface);
+}
+
+.workshop-search input:focus-visible {
+  border-color: var(--blue-france);
+}
+
 .create-workshop-button {
   min-height: 40px;
   width: auto;
@@ -70,17 +110,21 @@ input {
   padding: 8px 13px;
 }
 
+.create-workshop-button:hover {
+  background: var(--blue-dark);
+}
+
 .delete-workshops-button {
   min-height: 40px;
   width: auto;
   margin: 0;
   padding: 8px 13px;
-  border: 1px solid #84251f;
-  background: #9d2c25;
+  border: 1px solid var(--danger-hover);
+  background: var(--danger);
 }
 
 .delete-workshops-button:hover {
-  background: #84251f;
+  background: var(--danger-hover);
 }
 
 .section-heading .eyebrow {
@@ -89,20 +133,22 @@ input {
 
 .section-heading h2 {
   margin: 0;
+  color: var(--blue-dark);
   font-size: clamp(1.25rem, 4vw, 1.55rem);
 }
 
 .availability-count {
   padding: 6px 10px;
   border-radius: 999px;
-  color: #315c47;
-  background: #edf3ee;
+  color: var(--blue-dark);
+  background: var(--blue-light);
   font-size: 0.82rem;
   white-space: nowrap;
 }
 
 .workshop-list {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -111,12 +157,20 @@ input {
 
 .workshop-item {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 14px;
+  min-width: 0;
   padding: 18px;
-  border: 1px solid #e1e4dc;
+  border: 1px solid var(--border-color);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
+  box-shadow: 0 5px 16px rgb(23 74 126 / 5%);
   transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.workshop-item:hover {
+  border-color: var(--blue-intermediate);
+  box-shadow: 0 10px 24px rgb(23 74 126 / 10%);
 }
 
 .workshop-details {
@@ -125,13 +179,16 @@ input {
 
 .workshop-details h3 {
   margin: 0 0 5px;
+  color: var(--blue-dark);
   font-size: 1.05rem;
+  overflow-wrap: anywhere;
 }
 
 .workshop-description {
   margin: 0;
-  color: #59665e;
+  color: var(--text-muted);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .workshop-meta {
@@ -139,7 +196,7 @@ input {
   flex-wrap: wrap;
   gap: 6px 16px;
   margin-top: 11px;
-  color: #63796b;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -149,23 +206,23 @@ input {
   align-items: center;
   gap: 8px;
   margin: 11px 0 0;
-  color: #43574b;
+  color: var(--text-primary);
   font-size: 0.91rem;
   font-weight: 650;
 }
 
 .availability-divider {
-  color: #9aa69c;
+  color: #91aac2;
   font-weight: 400;
 }
 
 .spots {
-  color: #315c47;
+  color: var(--blue-dark);
   font-weight: 700;
 }
 
 .no-spots {
-  color: #9d2c25;
+  color: var(--danger);
   font-weight: 700;
 }
 
@@ -186,10 +243,10 @@ input {
   width: min(100%, 205px);
   margin: 0;
   padding: 10px 16px;
-  border: 1px solid #315c47;
+  border: 1px solid var(--blue-dark);
   border-radius: 10px;
-  color: #fff;
-  background: #315c47;
+  color: var(--surface);
+  background: var(--blue-dark);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
@@ -198,14 +255,14 @@ input {
 .workshop-actions .select-button {
   width: min(100%, 205px);
   min-height: 46px;
-  border: 1px solid #244a38;
+  border: 1px solid var(--blue-dark);
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .workshop-actions .select-button:hover,
 .workshop-actions .roster-button:hover {
-  border-color: #1f402f;
-  background: #244a38;
+  border-color: var(--blue-dark);
+  background: var(--blue-dark);
   transform: translateY(-1px);
 }
 
@@ -216,7 +273,7 @@ input {
 
 .workshop-actions .select-button:focus-visible,
 .workshop-actions .roster-button:focus-visible {
-  outline: 3px solid #94b7a2;
+  outline: 3px solid var(--blue-intermediate);
   outline-offset: 3px;
 }
 
@@ -226,8 +283,8 @@ input {
 }
 
 .select-button:disabled {
-  color: #66716a;
-  background: #e4e5df;
+  color: var(--disabled-text);
+  background: var(--blue-light);
   cursor: not-allowed;
   opacity: 1;
 }
@@ -235,34 +292,35 @@ input {
 .empty-state {
   margin: 0;
   padding: 18px;
-  border: 1px dashed #c9cfc8;
+  border: 1px dashed var(--border-color);
   border-radius: 12px;
-  color: #59665e;
+  color: var(--text-muted);
   line-height: 1.5;
 }
 
 .error-state {
-  border-color: #d8aaa5;
-  color: #9d2c25;
+  border-color: #e6aaa6;
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .secondary-button {
   min-height: 40px;
   margin-top: 8px;
-  border: 1px solid #b7c3b9;
-  color: #315c47;
-  background: #edf3ee;
+  border: 1px solid var(--blue-intermediate);
+  color: var(--blue-dark);
+  background: var(--blue-light);
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .secondary-button:hover {
-  border-color: #94b7a2;
-  background: #e1ebe3;
+  border-color: var(--blue-france);
+  background: #c8e3fc;
 }
 
 .form-section {
   padding-top: 24px;
-  border-top: 1px solid #e5e1d8;
+  border-top: 1px solid var(--border-color);
 }
 
 .form-heading {
@@ -273,7 +331,7 @@ input {
   min-height: auto;
   margin: 0;
   padding: 7px 0;
-  color: #315c47;
+  color: var(--blue-dark);
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -292,7 +350,7 @@ input {
   justify-items: center;
   overflow-y: auto;
   padding: 20px;
-  background: rgb(23 32 27 / 48%);
+  background: rgb(23 50 77 / 52%);
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
@@ -302,10 +360,10 @@ input {
   max-height: calc(100vh - 40px);
   overflow-y: auto;
   padding: clamp(20px, 5vw, 30px);
-  border: 1px solid #ded9cf;
+  border: 1px solid var(--border-color);
   border-radius: 18px;
-  background: #fffefa;
-  box-shadow: 0 24px 70px rgb(20 30 24 / 24%);
+  background: var(--surface);
+  box-shadow: 0 24px 70px rgb(23 50 77 / 24%);
 }
 
 .roster-modal {
@@ -333,17 +391,17 @@ button.modal-close {
   width: 38px;
   margin: -7px -7px 0 0;
   padding: 0;
-  border: 1px solid #ded9cf;
+  border: 1px solid var(--border-color);
   border-radius: 50%;
-  color: #25342e;
-  background: #fff;
+  color: var(--text-primary);
+  background: var(--surface);
   font-size: 1.45rem;
   line-height: 1;
 }
 
 .modal-workshop-name {
   margin: -8px 0 18px;
-  color: #63796b;
+  color: var(--text-muted);
   font-weight: 700;
 }
 
@@ -360,19 +418,19 @@ button.modal-close {
 .roster-table th,
 .roster-table td {
   padding: 12px 10px;
-  border-bottom: 1px solid #e5e1d8;
+  border-bottom: 1px solid var(--border-color);
   text-align: left;
   vertical-align: top;
 }
 
 .roster-table th {
-  color: #315c47;
+  color: var(--blue-dark);
   font-size: 0.8rem;
   letter-spacing: 0.04em;
 }
 
 .registration-id {
-  color: #59665e;
+  color: var(--text-muted);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
@@ -392,8 +450,8 @@ button.modal-close {
   padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: #fff;
-  background: #315c47;
+  color: var(--surface);
+  background: var(--blue-dark);
   font-size: 0.84rem;
   line-height: 1.2;
   text-align: center;
@@ -406,26 +464,26 @@ button.modal-close {
 }
 
 .table-action:focus-visible {
-  outline: 3px solid #94b7a2;
+  outline: 3px solid var(--blue-intermediate);
   outline-offset: 2px;
 }
 
 .edit-action {
-  border-color: #244a38;
-  background: #315c47;
+  border-color: var(--blue-france);
+  background: var(--blue-france);
 }
 
 .edit-action:hover {
-  background: #244a38;
+  background: var(--blue-dark);
 }
 
 .danger-action {
-  border-color: #84251f;
-  background: #9d2c25;
+  border-color: var(--danger-hover);
+  background: var(--danger);
 }
 
 .danger-action:hover {
-  background: #84251f;
+  background: var(--danger-hover);
 }
 
 .action-modal {
@@ -452,7 +510,7 @@ button.modal-close {
 
 .confirmation-copy {
   margin: 0 0 20px;
-  color: #43574b;
+  color: var(--text-primary);
   line-height: 1.55;
 }
 
@@ -468,9 +526,9 @@ button.modal-close {
 
 .workshop-deletion-list li {
   padding: 12px;
-  border: 1px solid #e1e4dc;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .workshop-deletion-list label {
@@ -486,7 +544,7 @@ button.modal-close {
   width: 18px;
   height: 18px;
   margin: 2px 0 0;
-  accent-color: #315c47;
+  accent-color: var(--blue-france);
 }
 
 .workshop-deletion-list span,
@@ -496,23 +554,23 @@ button.modal-close {
 
 .workshop-deletion-list small {
   margin-top: 4px;
-  color: #63796b;
+  color: var(--text-muted);
   font-size: 0.84rem;
   font-weight: 400;
 }
 
 .danger-button {
-  border: 1px solid #84251f;
-  background: #9d2c25;
+  border: 1px solid var(--danger-hover);
+  background: var(--danger);
 }
 
 .danger-button:hover {
-  background: #84251f;
+  background: var(--danger-hover);
 }
 
 .eyebrow {
   margin: 0 0 8px;
-  color: #63796b;
+  color: var(--blue-dark);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -521,6 +579,7 @@ button.modal-close {
 
 h1 {
   margin: 0 0 28px;
+  color: var(--blue-dark);
   font-size: clamp(1.8rem, 6vw, 2.4rem);
   line-height: 1.1;
 }
@@ -532,7 +591,7 @@ h1 {
 
 .workshop-name {
   margin: -12px 0 8px;
-  color: #63796b;
+  color: var(--text-muted);
   font-weight: 650;
 }
 
@@ -545,14 +604,14 @@ label {
 input {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #c9cfc8;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
 }
 
 input:focus-visible,
 button:focus-visible {
-  outline: 3px solid #94b7a2;
+  outline: 3px solid var(--blue-intermediate);
   outline-offset: 2px;
 }
 
@@ -562,8 +621,8 @@ button {
   padding: 10px 16px;
   border: 0;
   border-radius: 10px;
-  color: #fff;
-  background: #315c47;
+  color: var(--surface);
+  background: var(--blue-france);
   font-weight: 700;
   cursor: pointer;
 }
@@ -580,11 +639,17 @@ button:disabled {
 }
 
 .error {
-  color: #9d2c25;
+  color: var(--danger);
 }
 
 .success {
-  color: #27613f;
+  color: var(--success);
+}
+
+@media (max-width: 900px) {
+  .workshop-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 600px) {
@@ -600,6 +665,10 @@ button:disabled {
 
   .workshop-item {
     padding: 15px;
+  }
+
+  .workshop-list {
+    grid-template-columns: 1fr;
   }
 
   .select-button {

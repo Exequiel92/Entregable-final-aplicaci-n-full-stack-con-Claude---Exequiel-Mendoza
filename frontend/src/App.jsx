@@ -5,6 +5,12 @@ import { InscripcionForm } from './components/InscripcionForm.jsx';
 import { InscripcionesModal } from './components/InscripcionesModal.jsx';
 import { Modal } from './components/Modal.jsx';
 import { listarTalleresDisponibles } from './services/inscripcionService.js';
+import { normalizarNombreTaller } from './utils/nombreTaller.js';
+
+const comparadorTalleres = new Intl.Collator('es-AR', {
+  sensitivity: 'accent',
+  numeric: true
+});
 
 const fechaEnEspanol = (fecha) => {
   const valor = new Date(fecha);
@@ -17,6 +23,7 @@ const fechaEnEspanol = (fecha) => {
 
 export function App() {
   const [talleres, setTalleres] = useState([]);
+  const [busquedaTaller, setBusquedaTaller] = useState('');
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [modalInscripcion, setModalInscripcion] = useState(null);
@@ -24,6 +31,13 @@ export function App() {
   const [modalEliminarTalleres, setModalEliminarTalleres] = useState(false);
   const [modalInscriptos, setModalInscriptos] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
+  const talleresOrdenados = [...talleres].sort((tallerA, tallerB) => (
+    comparadorTalleres.compare(tallerA.nombre, tallerB.nombre)
+  ));
+  const consultaNormalizada = normalizarNombreTaller(busquedaTaller);
+  const talleresFiltrados = talleresOrdenados.filter((taller) => (
+    normalizarNombreTaller(taller.nombre).includes(consultaNormalizada)
+  ));
 
   const cargarTalleres = useCallback(async () => {
     setCargando(true);
@@ -100,6 +114,17 @@ export function App() {
             </div>
           </div>
 
+          <div className="workshop-search">
+            <label htmlFor="workshop-search">Buscar taller por nombre</label>
+            <input
+              id="workshop-search"
+              type="search"
+              value={busquedaTaller}
+              onChange={(event) => setBusquedaTaller(event.target.value)}
+              placeholder="Buscar taller por nombre..."
+            />
+          </div>
+
           {cargando ? (
             <p className="selection-note" role="status">Cargando talleres...</p>
           ) : error ? (
@@ -111,9 +136,11 @@ export function App() {
             </div>
           ) : talleres.length === 0 ? (
             <p className="empty-state">En este momento no hay talleres con lugares disponibles.</p>
+          ) : talleresFiltrados.length === 0 ? (
+            <p className="empty-state">No se encontraron talleres que coincidan con tu búsqueda</p>
           ) : (
             <ul className="workshop-list">
-              {talleres.map((taller) => {
+              {talleresFiltrados.map((taller) => {
                 const lugares = Number(taller.lugaresDisponibles);
                 const sinCupo = !Number.isFinite(lugares) || lugares <= 0;
                 const cantidadInscriptos = Number(taller.cantidadInscriptos);

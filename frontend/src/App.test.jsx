@@ -59,6 +59,62 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('App', () => {
+  it('ordena los talleres con colación española y conserva el orden al filtrar y limpiar', async () => {
+    const talleresDesordenados = ['Zorro', 'Ñandú', 'Árbol', 'abeja', 'Nube']
+      .map((nombre, index) => ({
+        ...talleres[0],
+        _id: `taller-${index}`,
+        nombre
+      }));
+    listarTalleresDisponibles.mockResolvedValue(talleresDesordenados);
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'abeja', level: 3 });
+    const obtenerNombres = () => (
+      [...document.querySelectorAll('.workshop-item h3')].map(({ textContent }) => textContent)
+    );
+    const ordenEsperado = ['abeja', 'Árbol', 'Nube', 'Ñandú', 'Zorro'];
+    const buscador = screen.getByRole('searchbox', { name: 'Buscar taller por nombre' });
+
+    expect(obtenerNombres()).toEqual(ordenEsperado);
+
+    fireEvent.change(buscador, { target: { value: ' ñaN ' } });
+    expect(obtenerNombres()).toEqual(['Ñandú']);
+
+    fireEvent.change(buscador, { target: { value: '' } });
+    expect(obtenerNombres()).toEqual(ordenEsperado);
+  });
+
+  it('filtra talleres por nombre ignorando mayúsculas y espacios sobrantes, y los recupera al limpiar', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    const buscador = screen.getByRole('searchbox', { name: 'Buscar taller por nombre' });
+    fireEvent.change(buscador, { target: { value: '  cErÁmIcA   ' } });
+
+    expect(screen.getByText('Cerámica')).toBeTruthy();
+    expect(screen.queryByText('Fotografía')).toBeNull();
+    expect(screen.queryByText('Danza')).toBeNull();
+
+    fireEvent.change(buscador, { target: { value: '' } });
+    expect(screen.getByText('Fotografía')).toBeTruthy();
+    expect(screen.getByText('Danza')).toBeTruthy();
+  });
+
+  it('muestra un mensaje cuando la búsqueda no encuentra talleres', async () => {
+    listarTalleresDisponibles.mockResolvedValue(talleres);
+    render(<App />);
+
+    await screen.findByText('Cerámica');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar taller por nombre' }), {
+      target: { value: 'grabado' }
+    });
+
+    expect(screen.getByText('No se encontraron talleres que coincidan con tu búsqueda')).toBeTruthy();
+    expect(screen.queryByText('Cerámica')).toBeNull();
+  });
+
   it('abre la gestión de eliminación, confirma y actualiza la lista', async () => {
     listarTalleresDisponibles
       .mockResolvedValueOnce(talleres)
