@@ -19,12 +19,44 @@ La suite automatizada prueba la migración con `mongodb-memory-server`; no ejecu
 
 ## Nombres normalizados de talleres
 
-El índice único que evita nombres duplicados ante solicitudes simultáneas utiliza el campo interno `nombreNormalizado`. Para una base existente, `migrate:workshop-names` primero revisa todos los nombres normalizados. Si detecta duplicados, se detiene antes de modificar documentos. Si no existen, solo completa ese campo y crea el índice único; la operación es idempotente.
+El índice único que evita nombres duplicados ante solicitudes simultáneas utiliza el campo interno `nombreNormalizado`.
 
-La migración no cambia nombres visibles, descripciones, cupos, fechas ni inscripciones. Antes de ejecutarla sobre una base real se requiere una auditoría de lectura, un respaldo y autorización explícita. No se ejecutó como parte de esta implementación.
+Para una base de datos existente, la migración `migrate:workshop-names` comprueba primero si existen nombres duplicados después de su normalización. Si detecta duplicados, se detiene antes de modificar documentos. Si no existen, completa el campo `nombreNormalizado` y crea el índice único parcial correspondiente.
 
-```powershell
-npm.cmd --prefix backend run migrate:workshop-names
+La migración no modifica los nombres visibles, las descripciones, los cupos, las fechas ni las inscripciones. Es idempotente, por lo que puede ejecutarse nuevamente sin volver a modificar los documentos que ya fueron normalizados.
+
+### Ejecución y verificación
+
+La migración fue ejecutada correctamente sobre la base de datos utilizada por la aplicación desplegada en MongoDB Atlas:
+
+```bash
+npm run migrate:workshop-names
 ```
 
-El script utiliza `MONGODB_URI`; verificá cuidadosamente que apunte al entorno aprobado antes de ejecutarlo. La aplicación desactiva la creación automática de índices en producción para que esta operación no ocurra al iniciar el servidor.
+Resultado informado por el proceso:
+
+```text
+Migración completada: 9 talleres normalizados.
+```
+
+Posteriormente, se verificó en MongoDB Atlas que no quedaran documentos sin el campo `nombreNormalizado`, mediante la siguiente consulta:
+
+```javascript
+{
+  nombreNormalizado: {
+    $exists: false;
+  }
+}
+```
+
+El resultado fue de cero documentos.
+
+También se comprobó en la pestaña **Indexes** de MongoDB Atlas que el índice `nombre_normalizado_unique` se encuentra creado y en estado `READY`, con las propiedades `UNIQUE` y `PARTIAL`.
+
+Estas verificaciones confirman que los talleres existentes fueron normalizados y que el índice necesario para impedir nombres duplicados se encuentra disponible.
+
+### Consideraciones
+
+El script utiliza la variable de entorno `MONGODB_URI`. Antes de ejecutarlo, verificá cuidadosamente que apunte al entorno aprobado.
+
+La aplicación desactiva la creación automática de índices en producción para evitar que esta operación ocurra al iniciar el servidor. En consecuencia, las migraciones deben ejecutarse de manera controlada y verificarse antes de considerar finalizada una actualización de la base de datos.

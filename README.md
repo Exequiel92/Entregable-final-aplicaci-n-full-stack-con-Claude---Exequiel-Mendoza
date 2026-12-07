@@ -12,7 +12,7 @@ Aplicación web full-stack desarrollada como Trabajo Integrador. Permite gestion
 
 **Opción A – Inscripción a talleres.**
 
-El objetivo del proyecto es desarrollar una aplicación que permita gestionar la oferta de talleres y administrar las inscripciones, respetando la disponibilidad de cupos.
+El objetivo es desarrollar una aplicación que permita gestionar la oferta de talleres y administrar las inscripciones, respetando la disponibilidad de cupos.
 
 ### Funcionalidades principales
 
@@ -20,14 +20,14 @@ El objetivo del proyecto es desarrollar una aplicación que permita gestionar la
 - Visualizar la descripción, fecha de inicio y capacidad de cada taller.
 - Consultar la cantidad de personas inscriptas y los lugares disponibles.
 - Inscribir personas indicando nombre y correo electrónico.
-- Evitar inscripciones duplicadas en un mismo taller.
+- Evitar inscripciones duplicadas dentro de un mismo taller.
 - Validar la disponibilidad de cupos antes de realizar una inscripción.
-- Consultar las personas inscriptas en cada taller.
-- Editar los datos de una inscripción.
-- Dar de baja una inscripción.
-- Eliminar uno o varios talleres con confirmación.
-- Validar que los nombres de talleres no se repitan y que sus fechas estén dentro del rango permitido.
-- Gestionar correctamente los registros de inscripciones existentes.
+- Consultar, editar y dar de baja inscripciones.
+- Evitar direcciones de correo duplicadas dentro de un mismo taller.
+- Eliminar uno o varios talleres mediante una selección múltiple y confirmación.
+- Validar que los nombres de talleres no se repitan.
+- Validar que las fechas de inicio no sean anteriores al día actual ni superen los cinco años futuros.
+- Mantener la consistencia de los datos de los talleres y sus inscripciones.
 
 ## Tecnologías utilizadas
 
@@ -63,7 +63,7 @@ El objetivo del proyecto es desarrollar una aplicación que permita gestionar la
 
 ## Arquitectura y estructura del proyecto
 
-El proyecto utiliza una arquitectura full-stack organizada en dos aplicaciones independientes: backend y frontend. Ambas se encuentran dentro del mismo repositorio.
+El proyecto utiliza una arquitectura full-stack organizada en dos aplicaciones independientes: backend y frontend, alojadas en un mismo repositorio.
 
 ```text
 /
@@ -132,7 +132,7 @@ Instalar las dependencias:
 npm install
 ```
 
-Crear un archivo `.env` tomando como referencia el archivo `.env.example`.
+Crear un archivo `.env` tomando como referencia `.env.example`.
 
 Configurar las siguientes variables:
 
@@ -170,7 +170,26 @@ npm run seed
 
 Antes de ejecutarlo, verificar que `MONGODB_URI` apunte a una base de datos local o de desarrollo y no a una base de producción.
 
-Para una base ya existente, el índice de nombres normalizados requiere una migración previa. El comando `npm run migrate:workshop-names` comprueba nombres duplicados, completa el campo interno y crea el índice único. No lo ejecutes sobre producción sin una auditoría de lectura, respaldo y autorización explícita; la migración se detiene antes de escribir si encuentra nombres duplicados.
+#### Migración de nombres de talleres
+
+Para bases de datos existentes, se incluye una migración que normaliza los nombres de los talleres y crea un índice único parcial sobre el campo `nombreNormalizado`.
+
+Ejecutar desde la carpeta `backend`:
+
+```bash
+npm run migrate:workshop-names
+```
+
+La migración:
+
+- Comprueba si existen nombres duplicados después de su normalización.
+- Completa el campo interno `nombreNormalizado`.
+- Crea el índice único para impedir duplicados.
+- Se detiene antes de realizar modificaciones si detecta nombres duplicados.
+
+La migración ya fue ejecutada sobre la base de datos utilizada por la aplicación desplegada. En una nueva instalación o base de datos existente, debe verificarse previamente si corresponde ejecutarla.
+
+No ejecutar migraciones sobre producción sin contar con una auditoría previa de los datos, un respaldo y autorización para realizar la operación.
 
 ### 3. Configurar el frontend
 
@@ -264,15 +283,15 @@ npm test
 
 Las pruebas contemplan, entre otros aspectos:
 
-- Consulta de talleres disponibles.
-- Creación de talleres.
-- Detección concurrente de talleres con nombres duplicados y validación de fechas.
-- Eliminación transaccional de talleres individuales o múltiples.
+- Consulta y creación de talleres.
+- Detección de nombres duplicados.
+- Validación de fechas y cupos.
+- Eliminación de talleres individuales y múltiples.
 - Inscripción de personas.
-- Validación de cupos.
+- Validación de disponibilidad de cupos.
 - Prevención de inscripciones duplicadas.
 - Consulta, edición y baja de inscripciones.
-- Manejo de registros heredados.
+- Manejo de registros existentes.
 - Validación de solicitudes y respuestas HTTP.
 - Configuración y comportamiento de CORS.
 
@@ -346,7 +365,7 @@ El acceso al tablero se encuentra documentado en `docs/tableroTrello.md`.
 
 ## Repositorio
 
-El código fuente, las pruebas y la documentación del proyecto se encuentran disponibles en GitHub:
+El código fuente, las pruebas y la documentación del proyecto se encuentran disponibles en:
 
 [GitHub – Sistema de Inscripción a Talleres](https://github.com/Exequiel92/Entregable-final-aplicaci-n-full-stack-con-Claude---Exequiel-Mendoza)
 
@@ -358,10 +377,9 @@ Por lo tanto, la aplicación es de acceso público y no contempla usuarios, inic
 
 Cualquier persona que acceda al sistema puede utilizar las funcionalidades disponibles, incluyendo:
 
-- Consultar los talleres.
-- Crear nuevos talleres.
+- Consultar y crear talleres.
 - Inscribir y dar de baja participantes.
-- Gestionar los talleres.
-- Eliminar talleres.
+- Consultar y editar inscripciones.
+- Gestionar y eliminar talleres.
 
-Esta decisión responde al alcance académico definido para el trabajo integrador y no implica que el sistema esté preparado para un entorno de producción que requiera controles de acceso.
+Esta decisión responde al alcance académico definido para el Trabajo Integrador. Sin embargo, debe tenerse en cuenta que la aplicación no incorpora controles de acceso para restringir estas operaciones y que, por lo tanto, no está preparada para un entorno de producción que requiera permisos diferenciados.
